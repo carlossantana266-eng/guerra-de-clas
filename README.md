@@ -45,5 +45,9 @@ O script copia os arquivos atualizados de `web/` (incluindo `pi-config.js` e `pi
 
 ## Como publicar o site e lançar na Pi Network
 
-- **Site estático simples:** suba `web/` em qualquer hospedagem estática (GitHub Pages, Netlify, Cloudflare Pages, Vercel) ou abra `dist/guerra-de-clas-site.html`.
-- **Com pagamentos reais em Pi (`π`) no Pi Browser:** siga o passo a passo em `PI_NETWORK_DEPLOY.md` (sobe `server/server.js` + `web/` em HTTPS, configura `PI_API_KEY` e `PI_VALIDATION_KEY`, testa em Sandbox/Testnet e lança na Mainnet).
+- **Site online (GitHub Pages — Modo Demonstração):** `https://carlossantana266-eng.github.io/guerra-de-clas/` (publicado a partir da pasta `web/` na branch `gh-pages`).
+- **Atualizar o GitHub Pages após editar `web/`:**
+  ```bash
+  git push origin "$(git subtree split --prefix=web main)":refs/heads/gh-pages --force
+  ```
+- **Com pagamentos reais em Pi (`π`) no Pi Browser (HTTPS + Backend Node.js na raiz do domínio):** use o guia completo em `PI_NETWORK_DEPLOY.md`. O repositório já inclui `render.yaml` (deploy 1 clique no Render), `Dockerfile` (Railway, Fly.io, Koyeb ou VPS) e `package.json` na raiz para iniciar `node server/server.js` automaticamente.

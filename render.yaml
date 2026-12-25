@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: guerra-de-clas
+    runtime: node
+    plan: free
+    buildCommand: "node --version"
+    startCommand: "node server/server.js"
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8787"
+      - key: PI_API_KEY
+        sync: false
+      - key: PI_VALIDATION_KEY
+        sync: false
+      - key: CORS_ORIGIN
+        value: "*"

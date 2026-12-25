@@ -1,0 +1,7 @@
+.git
+android/build
+android/*.jks
+dist
+server/data
+server/.env
+.env*

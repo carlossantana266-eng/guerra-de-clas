@@ -94,22 +94,50 @@
     return Boolean(cfg.sandbox);
   }
 
+  function resolveBackendUrl() {
+    const cfg = global.PI_CONFIG || {};
+    try {
+      const b = new URLSearchParams(global.location.search).get('backend');
+      if (b && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(b)) return b.replace(/\/+$/, '');
+    } catch {
+      // Ignore invalid URL
+    }
+    return (cfg.backendUrl || '').replace(/\/+$/, '');
+  }
+
   class PiNetworkBridge {
     constructor() {
       const cfg = global.PI_CONFIG || {};
       this.sdkVersion = cfg.sdkVersion || '2.0';
       this.sandbox = resolveSandbox();
-      this.backendUrl = (cfg.backendUrl || '').replace(/\/+$/, '');
+      this.backendUrl = resolveBackendUrl();
       this.allowDemoFallback = cfg.allowDemoFallback !== false;
 
       this.initialized = false;
       this.sdkAvailable = false;
       this.isPiBrowser = /PiBrowser/i.test(navigator.userAgent || '');
+      this.inIframe = (() => {
+        try { return global.self !== global.top; } catch { return true; }
+      })();
+      this.backendChecked = false;
+      this.backendReachable = Boolean(this.backendUrl);
+      this.backendPiReady = Boolean(this.backendUrl);
       this.user = null;
       this.accessToken = null;
       this.onIncompleteCallback = null;
 
       this.init();
+      this.probeBackend();
+    }
+
+    isPiContext() {
+      let sandboxQuery = false;
+      try {
+        sandboxQuery = new URLSearchParams(global.location.search).has('sandbox');
+      } catch {
+        // Ignore
+      }
+      return this.isPiBrowser || this.inIframe || sandboxQuery;
     }
 
     init() {
@@ -126,19 +154,61 @@
       }
     }
 
+    async probeBackend() {
+      if (this.backendChecked) return this.backendReachable;
+      const host = (global.location && global.location.hostname) || '';
+      const isHttp = global.location.protocol === 'http:' || global.location.protocol === 'https:';
+      if (!isHttp) {
+        this.backendChecked = true;
+        this.backendReachable = false;
+        return false;
+      }
+      if (!this.backendUrl && host.endsWith('.github.io')) {
+        this.backendChecked = true;
+        this.backendReachable = false;
+        this.backendPiReady = false;
+        return false;
+      }
+      try {
+        const res = await fetch(this._apiUrl('/health'), { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data && data.service === 'guerra-de-clas-pi-backend') {
+            this.backendReachable = true;
+            this.backendPiReady = Boolean(data.piApiConfigured);
+            this.backendChecked = true;
+            return true;
+          }
+        }
+      } catch {
+        // Static host without backend
+      }
+      this.backendChecked = true;
+      this.backendReachable = Boolean(this.backendUrl);
+      return this.backendReachable;
+    }
+
     getModeLabel() {
-      if (this.sdkAvailable && this.hasBackend()) {
+      if (this.sdkAvailable && this.isPiContext() && this.hasBackend()) {
         return this.sandbox ? 'Pi Sandbox (Testnet)' : 'Pi Network (Mainnet)';
       }
-      if (this.sdkAvailable && !this.hasBackend()) {
-        return 'Pi SDK pronto (falta backend)';
+      if (this.sdkAvailable && this.isPiContext() && !this.hasBackend()) {
+        return 'Pi Browser (sem backend)';
       }
-      return 'Modo Demonstração (offline)';
+      if (this.hasBackend()) {
+        return 'Modo Demo (use Pi Browser p/ π)';
+      }
+      return 'Modo Demonstração (estático)';
     }
 
     hasBackend() {
       if (this.backendUrl) return true;
-      return global.location.protocol === 'http:' || global.location.protocol === 'https:';
+      if (!this.backendChecked) {
+        const host = (global.location && global.location.hostname) || '';
+        if (host.endsWith('.github.io')) return false;
+        return global.location.protocol === 'http:' || global.location.protocol === 'https:';
+      }
+      return this.backendReachable;
     }
 
     _apiUrl(path) {
@@ -147,9 +217,10 @@
 
     async authenticate(onIncompletePayment) {
       this.init();
+      await this.probeBackend();
       this.onIncompleteCallback = onIncompletePayment || null;
 
-      if (!this.sdkAvailable) {
+      if (!this.sdkAvailable || (!this.isPiContext() && this.allowDemoFallback)) {
         if (!this.allowDemoFallback) {
           throw new Error('Abra o jogo no Pi Browser para entrar com sua conta Pi.');
         }
@@ -224,9 +295,10 @@
 
     async purchaseWithPi(item, context) {
       this.init();
+      await this.probeBackend();
 
-      // Demo fallback outside Pi Browser (for local preview & offline APK testing)
-      if (!this.sdkAvailable || !this.hasBackend()) {
+      // Demo fallback outside Pi Browser / static hosts (GitHub Pages & offline APK)
+      if (!this.sdkAvailable || !this.isPiContext() || !this.hasBackend()) {
         if (!this.allowDemoFallback) {
           throw new Error('Pagamentos reais em Pi exigem o Pi Browser e servidor backend configurado.');
         }

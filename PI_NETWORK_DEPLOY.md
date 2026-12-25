@@ -19,18 +19,24 @@ Guia passo a passo para testar na **Testnet (Sandbox)** e lançar na **Mainnet**
 
 ---
 
-## Passo 1 — Hospedar com HTTPS
+## Passo 1 — Hospedar com HTTPS (Site + Backend Pi)
 
-Suba o projeto em um serviço com HTTPS gratuito/simples (Render, Railway, Fly.io, VPS com Nginx/Caddy, etc.):
+Você tem duas camadas prontas no repositório:
 
-- **Start command:** `node server/server.js`
-- **Variáveis de ambiente:**
-  - `PORT=8787` (ou a porta definida pelo provedor)
-  - `PI_API_KEY=` *(chave obtida no Passo 2)*
-  - `PI_VALIDATION_KEY=` *(chave de validação obtida no Passo 2)*
-  - `CORS_ORIGIN=https://seu-dominio.com` *(ou `*` enquanto testa)*
+1. **GitHub Pages (site estático imediato — Modo Demonstração)**
+   - Publicado na branch `gh-pages` em `https://carlossantana266-eng.github.io/guerra-de-clas/`.
+   - Ideal para jogar online no navegador e testar o layout; porém o GitHub Pages não executa Node.js e fica em subpasta (`/guerra-de-clas/`), enquanto o Pi Developer Portal exige `validation-key.txt` na raiz do domínio (`https://seu-app/validation-key.txt`).
 
-> Se preferir hospedar apenas `web/` separado (ex.: Netlify/Vercel), publique `server/server.js` à parte e preencha `backendUrl` em `web/pi-config.js`.
+2. **Deploy completo HTTPS (Site + Backend Pi v2 no mesmo domínio raiz — Recomendado para Pi Browser)**
+   - **Render (1 clique com `render.yaml`):** crie um **Blueprint** ou **Web Service** no Render apontando para `carlossantana266-eng/guerra-de-clas` (plano Free). O `render.yaml` já configura `node server/server.js` e `/health`.
+   - **Docker (`Dockerfile`) — Railway, Fly.io, Koyeb ou VPS:** faça deploy direto do `Dockerfile` na porta `8787`.
+   - **Variáveis de ambiente no servidor:**
+     - `PORT=8787` *(ou a porta definida pelo provedor)*
+     - `PI_API_KEY=` *(chave obtida no Passo 2)*
+     - `PI_VALIDATION_KEY=` *(chave de validação obtida no Passo 2)*
+     - `CORS_ORIGIN=*` *(ou restrinja para seu domínio)*
+
+> Se preferir manter o site no GitHub Pages e hospedar só a API no Render/Railway, defina `backendUrl: 'https://sua-api.onrender.com'` em `web/pi-config.js` (e continue validando o domínio raiz no Pi Developer Portal).
 
 ---
 

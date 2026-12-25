@@ -1,0 +1,12 @@
+{
+  "name": "guerra-de-clas",
+  "version": "1.0.0",
+  "description": "Guerra de Clãs — Jogo de estratégia medieval com site PWA, APK Android e backend Pi Network v2",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
