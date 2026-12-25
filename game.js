@@ -374,19 +374,33 @@
       this.nextCardPreview = document.getElementById('next-card-preview');
       this.dragGhost = document.getElementById('drag-ghost');
 
-      // Dialogs
+      // Dialogs & Managers
+      this.i18n = typeof window.I18nManager === 'function' ? new window.I18nManager() : null;
       this.dlgDeck = document.getElementById('dialog-deck');
       this.dlgClan = document.getElementById('dialog-clan');
       this.dlgHelp = document.getElementById('dialog-help');
       this.dlgPause = document.getElementById('dialog-pause');
       this.dlgResult = document.getElementById('dialog-result');
       this.dlgShop = document.getElementById('dialog-shop');
+      this.dlgAuth = document.getElementById('dialog-auth');
+      this.dlgChat = document.getElementById('dialog-chat');
+      this.dlgFriends = document.getElementById('dialog-friends');
+
       this.pi = typeof window.PiNetworkBridge === 'function' ? new window.PiNetworkBridge() : null;
+      this.social = typeof window.SocialManager === 'function' ? new window.SocialManager(this.pi, this.i18n) : null;
       this._shopBusy = false;
+      this._activeAuthTab = 'signin';
+      this._friendlyOpponent = null;
+
       if (this.pi && typeof this.pi.probeBackend === 'function') {
         this.pi.probeBackend().then(() => {
+          if (this.social) {
+            this.social.connectStream(this.save.clanName);
+            this.social.refreshFriends();
+          }
           this._renderHome();
           if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
+          if (this.dlgChat && this.dlgChat.open) this._renderChatDialog();
         });
       }
 
@@ -425,9 +439,34 @@
       this.enemyCrowns = 0;
       this.nextUnitId = 1;
 
+      if (this.i18n) {
+        this.i18n.onChange(() => this._onLanguageChanged());
+      }
+      if (this.social) {
+        this.social.onChange((evType) => {
+          this._updateSocialBadges();
+          if (evType === 'auth') {
+            const u = this.social.getUser();
+            if (u && u.clanName) this.save.clanName = u.clanName;
+            if (u && u.clanEmblem) this.save.clanEmblem = u.clanEmblem;
+            persistSave(this.save);
+            this._renderHome();
+            if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+          }
+          if ((evType === 'chat_message' || evType === 'chat_status' || evType === 'chat_history') && this.dlgChat && this.dlgChat.open) {
+            this._renderChatDialog();
+          }
+          if (evType === 'friends' && this.dlgFriends && this.dlgFriends.open) {
+            this._renderFriendsDialog();
+          }
+        });
+      }
+
       this._bindUI();
+      this._applyTranslations();
       this._renderHome();
       this._updateSoundIcons();
+      this._updateSocialBadges();
       installDialogLightDismiss();
       window.addEventListener('resize', () => this._resizeCanvas());
       document.addEventListener('visibilitychange', () => {
@@ -446,7 +485,46 @@
       document.getElementById('btn-start-battle').addEventListener('click', () => {
         this.sound.unlock();
         this.sound.playSelect();
+        this._friendlyOpponent = null;
         this.startBattle(this.save.selectedRival);
+      });
+
+      document.getElementById('btn-lang-home').addEventListener('click', () => {
+        this.sound.playSelect();
+        if (this.i18n) this.i18n.cycleLang();
+      });
+
+      document.getElementById('btn-open-auth').addEventListener('click', () => {
+        this.sound.playSelect();
+        this._clearAuthFeedback();
+        this._renderAuthDialog();
+        this.dlgAuth.showModal();
+      });
+
+      document.getElementById('btn-open-chat').addEventListener('click', () => {
+        this.sound.unlock();
+        this.sound.playSelect();
+        this._clearChatFeedback();
+        if (this.social) {
+          this.social.chatOpen = true;
+          this.social.unreadChat = 0;
+          this._updateSocialBadges();
+          this.social.loadHistory(this.social.activeChatChannel, this.save.clanName, this.social.activeDmFriendId);
+        }
+        this._renderChatDialog();
+        this.dlgChat.showModal();
+      });
+
+      this.dlgChat.addEventListener('close', () => {
+        if (this.social) this.social.chatOpen = false;
+      });
+
+      document.getElementById('btn-open-friends').addEventListener('click', () => {
+        this.sound.playSelect();
+        this._clearFriendsFeedback();
+        if (this.social) this.social.refreshFriends();
+        this._renderFriendsDialog();
+        this.dlgFriends.showModal();
       });
 
       document.getElementById('btn-open-deck').addEventListener('click', () => {
@@ -476,6 +554,171 @@
 
       document.getElementById('btn-pi-auth').addEventListener('click', () => this.connectPiAccount(false));
       document.getElementById('btn-shop-auth').addEventListener('click', () => this.connectPiAccount(true));
+      document.getElementById('btn-auth-pi-connect').addEventListener('click', () => this.connectPiAccount(false));
+
+      // Auth tabs & keyboard arrow navigation
+      const authTabs = Array.from(document.querySelectorAll('[data-auth-tab]'));
+      authTabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => this._switchAuthTab(tab.getAttribute('data-auth-tab')));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = authTabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + authTabs.length) % authTabs.length];
+            next.focus();
+            this._switchAuthTab(next.getAttribute('data-auth-tab'));
+          }
+        });
+      });
+
+      // Password show/hide toggles
+      document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById(btn.getAttribute('data-toggle-pass'));
+          if (!inp) return;
+          const isPass = inp.type === 'password';
+          inp.type = isPass ? 'text' : 'password';
+          btn.textContent = this.t(isPass ? 'authHidePass' : 'authShowPass');
+        });
+      });
+
+      // Sign in form
+      document.getElementById('form-signin').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!this.social) return;
+        const user = document.getElementById('login-username').value;
+        const pass = document.getElementById('login-password').value;
+        const btn = document.getElementById('btn-signin-submit');
+        btn.disabled = true;
+        try {
+          const logged = await this.social.login(user, pass);
+          this.sound.playUpgrade();
+          this._showAuthFeedback(this.t('authSuccessLogin', { user: logged.username }), 'ok');
+          this._renderAuthDialog();
+          this._renderHome();
+        } catch (err) {
+          this._showAuthFeedback(err.message || this.t('authErrBadCreds'), 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Sign up form
+      document.getElementById('form-signup').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!this.social) return;
+        const user = document.getElementById('signup-username').value;
+        const pass = document.getElementById('signup-password').value;
+        const btn = document.getElementById('btn-signup-submit');
+        btn.disabled = true;
+        try {
+          const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+          const created = await this.social.register(user, pass, this.save.clanName, this.save.clanEmblem, totalCrowns);
+          this.sound.playUpgrade();
+          this._showAuthFeedback(this.t('authSuccessRegister', { code: created.friendCode }), 'ok');
+          this._renderAuthDialog();
+          this._renderHome();
+        } catch (err) {
+          this._showAuthFeedback(err.message || this.t('authErrUserExists'), 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('btn-auth-logout').addEventListener('click', () => {
+        if (!this.social) return;
+        this.sound.playSelect();
+        this.social.logout();
+        this.save.piUser = null;
+        persistSave(this.save);
+        if (this.pi) {
+          this.pi.user = null;
+          this.pi.accessToken = null;
+        }
+        this._clearAuthFeedback();
+        this._renderAuthDialog();
+        this._renderHome();
+      });
+
+      document.getElementById('btn-copy-auth-code').addEventListener('click', (e) => {
+        this._copyFriendCode(e.currentTarget);
+      });
+      document.getElementById('btn-copy-friend-code').addEventListener('click', (e) => {
+        this._copyFriendCode(e.currentTarget);
+      });
+
+      // Chat tabs & form
+      const chatTabs = Array.from(document.querySelectorAll('[data-chat-tab]'));
+      chatTabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => this._switchChatTab(tab.getAttribute('data-chat-tab')));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = chatTabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + chatTabs.length) % chatTabs.length];
+            next.focus();
+            this._switchChatTab(next.getAttribute('data-chat-tab'));
+          }
+        });
+      });
+
+      document.querySelectorAll('.react-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('chat-input');
+          inp.value = `${inp.value}${inp.value && !inp.value.endsWith(' ') ? ' ' : ''}${btn.getAttribute('data-emote')}`;
+          inp.focus();
+        });
+      });
+
+      document.getElementById('chat-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!this.social) return;
+        const inp = document.getElementById('chat-input');
+        const text = inp.value.trim();
+        if (!text) return;
+        if (this.social.activeChatChannel === 'dm' && !this.social.activeDmFriendId) {
+          this._showChatFeedback(this.t('chatNoFriendsYet'), 'err');
+          return;
+        }
+        this._clearChatFeedback();
+        inp.value = '';
+        try {
+          await this.social.sendMessage(
+            this.social.activeChatChannel,
+            text,
+            this.save.clanName,
+            this.save.clanEmblem,
+            this.social.activeDmFriendId
+          );
+          this.sound.playSelect();
+          this._renderChatDialog();
+        } catch (err) {
+          inp.value = text;
+          this._showChatFeedback((err && err.message) || this.t('chatErrSend'), 'err');
+        }
+      });
+
+      // Friends search form
+      document.getElementById('friends-search-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!this.social) return;
+        const inp = document.getElementById('friends-search-input');
+        const q = inp.value.trim();
+        if (!q) return;
+        try {
+          const res = await this.social.addFriend(q);
+          inp.value = '';
+          this.sound.playUpgrade();
+          const name = res && res.target ? `@${res.target.username}` : q;
+          this._showFriendsFeedback(
+            res && res.status === 'accepted'
+              ? this.t('friendsAcceptedToast', { name })
+              : this.t('friendsAddedToast', { name }),
+            'ok'
+          );
+          this._renderFriendsDialog();
+        } catch (err) {
+          this._showFriendsFeedback(err.message || this.t('friendsNotFound'), 'err');
+        }
+      });
 
       document.getElementById('btn-sound-home').addEventListener('click', () => this.toggleSound());
       document.getElementById('btn-sound-battle').addEventListener('click', () => this.toggleSound());
@@ -483,7 +726,8 @@
       document.getElementById('btn-resume').addEventListener('click', () => this.resumeBattle());
       document.getElementById('btn-restart').addEventListener('click', () => {
         this.dlgPause.close();
-        this.startBattle(this.rival.id);
+        if (this._friendlyOpponent) this.startFriendlyBattle(this._friendlyOpponent);
+        else this.startBattle(this.rival.id);
       });
       document.getElementById('btn-quit').addEventListener('click', () => {
         this.dlgPause.close();
@@ -496,9 +740,13 @@
       });
 
       document.getElementById('btn-result-next').addEventListener('click', () => {
-        const nextId = this._nextRivalId || this.rival.id;
         this.dlgResult.close();
-        this.startBattle(nextId);
+        if (this._friendlyOpponent) {
+          this.startFriendlyBattle(this._friendlyOpponent);
+        } else {
+          const nextId = this._nextRivalId || this.rival.id;
+          this.startBattle(nextId);
+        }
       });
 
       document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
@@ -516,6 +764,10 @@
         if (cleaned) this.save.clanName = cleaned;
         if (this._pendingEmblem) this.save.clanEmblem = this._pendingEmblem;
         persistSave(this.save);
+        if (this.social) {
+          const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+          this.social.syncProfile(this.save.clanName, this.save.clanEmblem, totalCrowns);
+        }
         this.sound.playUpgrade();
         this._renderHome();
         this.dlgClan.close();
@@ -603,14 +855,174 @@
       document.getElementById('sound-icon-battle').textContent = icon;
     }
 
+    t(key, vars) {
+      return this.i18n ? this.i18n.t(key, vars) : key;
+    }
+
+    _onLanguageChanged() {
+      this._applyTranslations();
+      this._renderHome();
+      if (this.dlgDeck && this.dlgDeck.open) this._renderDeckDialog();
+      if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
+      if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+      if (this.dlgChat && this.dlgChat.open) this._renderChatDialog();
+      if (this.dlgFriends && this.dlgFriends.open) this._renderFriendsDialog();
+      if (this.mode === 'battle' || this.mode === 'paused') {
+        this.phaseLabel = this.overtime ? this.t('phaseOvertime') : this.t('phaseBattle');
+        this._updateScoreUI();
+        this._renderHand();
+      }
+    }
+
+    _applyTranslations() {
+      const setText = (id, key, vars) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = this.t(key, vars);
+      };
+      const meta = this.i18n ? this.i18n.getLangMeta() : { short: 'PT' };
+      const langPillCode = document.getElementById('lang-pill-code');
+      if (langPillCode) langPillCode.textContent = meta.short;
+      const langBtn = document.getElementById('btn-lang-home');
+      if (langBtn) langBtn.setAttribute('aria-label', this.t('langSwitchAria'));
+
+      setText('home-game-title', 'appTitle');
+      setText('home-game-subtitle', 'subtitle');
+      setText('rivals-heading', 'chooseRival');
+      setText('lbl-battle-btn', 'battleBtn');
+      setText('lbl-cards-btn', 'cardsBtn');
+      setText('lbl-shop-btn', 'shopBtn');
+      setText('lbl-chat-btn', 'chatBtn');
+      setText('lbl-friends-btn', 'friendsBtn');
+      setText('lbl-help-btn', 'helpBtn');
+      setText('lbl-next-card', 'nextLabel');
+
+      setText('dialog-deck-title', 'deckTitle');
+      setText('deck-intro', 'deckIntro');
+      setText('btn-deck-done', 'doneBtn');
+
+      setText('dialog-clan-title', 'clanTitle');
+      setText('lbl-clan-name', 'clanNameLabel');
+      setText('lbl-emblem-legend', 'emblemLegend');
+      setText('btn-clan-cancel', 'cancelBtn');
+      setText('btn-save-clan', 'saveClanBtn');
+
+      setText('dialog-help-title', 'helpTitle');
+      setText('help-obj-title', 'helpObjTitle');
+      setText('help-obj-body', 'helpObjBody');
+      setText('help-energy-title', 'helpEnergyTitle');
+      setText('help-energy-body', 'helpEnergyBody');
+      setText('help-controls-title', 'helpControlsTitle');
+      setText('help-controls-body', 'helpControlsBody');
+      setText('help-spells-title', 'helpSpellsTitle');
+      setText('help-spells-body', 'helpSpellsBody');
+      setText('btn-help-ok', 'gotItBtn');
+
+      setText('dialog-pause-title', 'pauseTitle');
+      setText('btn-resume', 'resumeBtn');
+      setText('btn-restart', 'restartBtn');
+      setText('btn-quit', 'quitBtn');
+      setText('btn-result-home', 'quitBtn');
+
+      setText('dialog-shop-title', 'shopTitle');
+      setText('btn-shop-close', 'closeBtn');
+
+      setText('dialog-auth-title', 'authTitle');
+      setText('tab-signin', 'authTabSignIn');
+      setText('tab-signup', 'authTabSignUp');
+      setText('tab-pi', 'authTabPi');
+      setText('lbl-login-user', 'authUsernameLabel');
+      setText('lbl-login-pass', 'authPasswordLabel');
+      setText('btn-signin-submit', 'authSignInSubmit');
+      setText('lbl-signup-user', 'authUsernameLabel');
+      setText('lbl-signup-pass', 'authPasswordLabel');
+      setText('btn-signup-submit', 'authSignUpSubmit');
+      setText('lbl-auth-pi-desc', 'authPiDesc');
+      setText('lbl-auth-pi-btn', 'authPiBtn');
+      setText('lbl-auth-code', 'authFriendCodeLabel');
+      setText('btn-auth-logout', 'authLogoutBtn');
+      setText('lbl-auth-lang', 'authLangLabel');
+      setText('btn-copy-auth-code', 'authCopyCode');
+
+      setText('dialog-chat-title', 'chatTitle');
+      setText('chat-tab-global', 'chatTabGlobal');
+      setText('chat-tab-clan', 'chatTabClan');
+      setText('chat-tab-dm', 'chatTabDm');
+      setText('btn-chat-send', 'chatSendBtn');
+      setText('lbl-chat-select-friend', 'chatSelectFriend');
+
+      setText('dialog-friends-title', 'friendsTitle');
+      setText('lbl-friends-code', 'friendsMyCode');
+      setText('btn-copy-friend-code', 'authCopyCode');
+      setText('lbl-friends-search', 'friendsSearchLabel');
+      setText('btn-friends-add', 'friendsAddBtn');
+      setText('btn-friends-close', 'closeBtn');
+
+      const loginUser = document.getElementById('login-username');
+      const loginPass = document.getElementById('login-password');
+      const signUser = document.getElementById('signup-username');
+      const signPass = document.getElementById('signup-password');
+      const chatInp = document.getElementById('chat-input');
+      const friendSearch = document.getElementById('friends-search-input');
+      if (loginUser) loginUser.placeholder = this.t('authUsernamePlaceholder');
+      if (signUser) signUser.placeholder = this.t('authUsernamePlaceholder');
+      if (loginPass) loginPass.placeholder = this.t('authPasswordPlaceholder');
+      if (signPass) signPass.placeholder = this.t('authPasswordPlaceholder');
+      if (chatInp) chatInp.placeholder = this.t('chatPlaceholder');
+      if (friendSearch) friendSearch.placeholder = this.t('friendsSearchPlaceholder');
+
+      document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+        const inp = document.getElementById(btn.getAttribute('data-toggle-pass'));
+        btn.textContent = this.t(inp && inp.type === 'text' ? 'authHidePass' : 'authShowPass');
+      });
+
+      const homeEl = document.getElementById('screen-home');
+      const clanBtn = document.getElementById('btn-open-clan');
+      if (homeEl) homeEl.setAttribute('aria-label', this.t('homeAria'));
+      if (clanBtn) clanBtn.setAttribute('aria-label', this.t('clanTitle'));
+      const goldPill = document.getElementById('res-gold-pill');
+      const crownsPill = document.getElementById('res-crowns-pill');
+      if (goldPill) goldPill.title = this.t('goldTitle');
+      if (crownsPill) crownsPill.title = this.t('crownsTitle');
+      document.getElementById('btn-sound-home').setAttribute('aria-label', this.t('soundToggleAria'));
+      document.getElementById('btn-sound-battle').setAttribute('aria-label', this.t('soundToggleAria'));
+      document.getElementById('btn-pause').setAttribute('aria-label', this.t('pauseAria'));
+      document.querySelectorAll('[data-close-dialog]').forEach((b) => b.setAttribute('aria-label', this.t('closeAria')));
+    }
+
+    _updateSocialBadges() {
+      if (!this.social) return;
+      const chatBadge = document.getElementById('chat-unread-badge');
+      const friendsBadge = document.getElementById('friends-badge');
+      if (chatBadge) {
+        const u = this.social.unreadChat || 0;
+        chatBadge.textContent = u > 9 ? '9+' : String(u);
+        chatBadge.classList.toggle('hidden', u <= 0);
+      }
+      if (friendsBadge) {
+        const reqs = this.social.getPendingRequestsCount();
+        friendsBadge.textContent = String(reqs);
+        friendsBadge.classList.toggle('hidden', reqs <= 0);
+      }
+    }
+
     _renderHome() {
       document.getElementById('home-clan-name').textContent = this.save.clanName;
       document.getElementById('home-clan-emblem').textContent = this.save.clanEmblem;
+      const clanSub = document.getElementById('home-clan-sub');
+      const socialUser = this.social ? this.social.getUser() : null;
+      if (clanSub) {
+        clanSub.textContent = socialUser ? `@${socialUser.username}` : this.t('tapToEdit');
+      }
       document.getElementById('btn-open-clan').classList.toggle('vip-frame', Boolean(this.save.vipFrame));
       document.getElementById('home-gold').textContent = String(this.save.gold);
       const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
       document.getElementById('home-crowns').textContent = String(totalCrowns);
-      document.getElementById('campaign-progress').textContent = `${totalCrowns} / ${RIVALS.length * 3} Coroas`;
+      document.getElementById('campaign-progress').textContent = this.t('crownsProgress', { n: totalCrowns, total: RIVALS.length * 3 });
+
+      const authBtnLbl = document.getElementById('auth-btn-label');
+      if (authBtnLbl) {
+        authBtnLbl.textContent = socialUser ? `@${socialUser.username}` : this.t('loginBtn');
+      }
 
       // Pi Network status bar
       const authLabel = document.getElementById('pi-auth-label');
@@ -620,7 +1032,7 @@
         if (piUser && piUser.username) {
           authLabel.textContent = `@${piUser.username}`;
         } else {
-          authLabel.textContent = 'Entrar com Pi Network';
+          authLabel.textContent = this.t('piConnectBtn');
         }
         const live = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
         modePill.classList.toggle('is-live', Boolean(live));
@@ -641,17 +1053,20 @@
         for (let i = 0; i < 3; i++) {
           crownHtml += `<span class="${i < crowns ? '' : 'crown-dot-off'}" aria-hidden="true">👑</span>`;
         }
+        const rName = this.t(`rivals.${r.id}.name`);
+        const rDiff = this.t(`rivals.${r.id}.diff`);
+        const rDesc = this.t(`rivals.${r.id}.desc`);
         btn.innerHTML = `
           <span class="rival-emblem" style="background: linear-gradient(180deg, ${r.color}, #1c1f24)" aria-hidden="true">${r.emblem}</span>
           <span class="rival-info">
             <span class="rival-name-row">
-              <span class="rival-name">${r.name}</span>
-              <span class="rival-diff ${r.diffClass}">${r.diffLabel}</span>
+              <span class="rival-name">${rName}</span>
+              <span class="rival-diff ${r.diffClass}">${rDiff}</span>
             </span>
-            <p class="rival-desc">${r.desc}</p>
+            <p class="rival-desc">${rDesc}</p>
           </span>
           <span class="rival-crowns">
-            <span class="crown-dots" aria-label="${crowns} de 3 coroas">${crownHtml}</span>
+            <span class="crown-dots" aria-label="${this.t('crownsOf3', { n: crowns })}">${crownHtml}</span>
             <span class="rival-reward tabular">🪙 ${r.rewardGold}</span>
           </span>
         `;
@@ -676,10 +1091,12 @@
         const isMax = lvl >= 5;
         const cost = upgradeCost(lvl);
         const canAfford = !isMax && this.save.gold >= cost;
+        const cName = this.t(`cards.${id}.name`);
+        const cDesc = this.t(`cards.${id}.desc`);
 
         const stats = def.type === 'spell'
-          ? `<span class="stat-chip">Dano ${Math.round(def.dmg * mult)}</span><span class="stat-chip">Área ${def.splash.toFixed(1)}</span>`
-          : `<span class="stat-chip">Vida ${Math.round(def.hp * mult)}</span><span class="stat-chip">Dano ${Math.round(def.dmg * mult)}</span>${def.count > 1 ? `<span class="stat-chip">×${def.count}</span>` : ''}`;
+          ? `<span class="stat-chip">${this.t('statDmg', { v: Math.round(def.dmg * mult) })}</span><span class="stat-chip">${this.t('statArea', { v: def.splash.toFixed(1) })}</span>`
+          : `<span class="stat-chip">${this.t('statHp', { v: Math.round(def.hp * mult) })}</span><span class="stat-chip">${this.t('statDmg', { v: Math.round(def.dmg * mult) })}</span>${def.count > 1 ? `<span class="stat-chip">×${def.count}</span>` : ''}`;
 
         const item = document.createElement('div');
         item.className = 'deck-item';
@@ -687,14 +1104,14 @@
           <div class="deck-item-top">
             <div class="deck-item-art ${def.type === 'spell' ? 'spell' : ''}">${CARD_SVGS[id]}</div>
             <div class="deck-item-meta">
-              <strong>${def.name} · Nv.${lvl}</strong>
-              <span>💧 ${def.cost} Energia</span>
+              <strong>${cName} · Nv.${lvl}</strong>
+              <span>${this.t('energyCost', { cost: def.cost })}</span>
             </div>
           </div>
-          <p class="deck-item-desc">${def.desc}</p>
+          <p class="deck-item-desc">${cDesc}</p>
           <div class="deck-item-stats">${stats}</div>
           <button type="button" class="btn-upgrade" ${canAfford ? '' : 'disabled'}>
-            ${isMax ? 'Nível Máximo ⭐' : `Melhorar · 🪙 ${cost}`}
+            ${isMax ? this.t('maxLevel') : this.t('upgradeBtn', { cost })}
           </button>
         `;
         const upBtn = item.querySelector('.btn-upgrade');
@@ -726,14 +1143,13 @@
         b.className = `emblem-opt ${isLocked ? 'locked' : ''}`;
         b.textContent = emb;
         b.setAttribute('aria-pressed', String(this._pendingEmblem === emb));
-        b.setAttribute('aria-label', isLocked ? `Emblema exclusivo ${emb} (bloqueado — Loja Pi)` : `Emblema ${emb}`);
-        b.title = isLocked ? 'Desbloqueie na Loja π' : `Usar emblema ${emb}`;
+        b.setAttribute('aria-label', `${emb}`);
         b.addEventListener('click', () => {
           if (isLocked) {
             this.sound.playSelect();
             this.dlgClan.close();
             this._renderShopDialog();
-            this._showShopFeedback(`Desbloqueie o emblema ${emb} na Loja π!`, 'info');
+            this._showShopFeedback(this.t('unlockEmblemToast', { emb }), 'info');
             this.dlgShop.showModal();
             return;
           }
@@ -744,6 +1160,437 @@
         });
         picker.appendChild(b);
       });
+    }
+
+    // ========== CONTA, LOGIN & IDIOMAS ==========
+    _showAuthFeedback(msg, kind = 'info') {
+      const el = document.getElementById('auth-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `shop-feedback ${kind}`;
+    }
+
+    _clearAuthFeedback() {
+      const el = document.getElementById('auth-feedback');
+      if (!el) return;
+      el.textContent = '';
+      el.className = 'shop-feedback hidden';
+    }
+
+    _switchAuthTab(tabName) {
+      this._activeAuthTab = tabName;
+      document.querySelectorAll('[data-auth-tab]').forEach((t) => {
+        t.setAttribute('aria-selected', String(t.getAttribute('data-auth-tab') === tabName));
+      });
+      document.getElementById('panel-signin').hidden = tabName !== 'signin';
+      document.getElementById('panel-signup').hidden = tabName !== 'signup';
+      document.getElementById('panel-pi').hidden = tabName !== 'pi';
+      this._clearAuthFeedback();
+    }
+
+    _renderAuthDialog() {
+      const user = this.social ? this.social.getUser() : null;
+      const profView = document.getElementById('auth-profile-view');
+      const guestView = document.getElementById('auth-guest-view');
+
+      if (user) {
+        profView.classList.remove('hidden');
+        guestView.classList.add('hidden');
+        document.getElementById('auth-profile-emblem').textContent = this.save.clanEmblem || '🛡️';
+        document.getElementById('auth-profile-name').textContent = this.t('authLoggedAs', { user: user.username });
+        const mode = this.social.session ? this.social.session.mode : 'local';
+        const modeKey = mode === 'pi' ? 'authModePi' : mode === 'server' ? 'authModeServer' : 'authModeLocal';
+        document.getElementById('auth-profile-mode').textContent = this.t(modeKey);
+        document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
+      } else {
+        profView.classList.add('hidden');
+        guestView.classList.remove('hidden');
+        this._switchAuthTab(this._activeAuthTab || 'signin');
+      }
+
+      const langWrap = document.getElementById('auth-lang-buttons');
+      if (langWrap && this.i18n) {
+        langWrap.innerHTML = '';
+        this.i18n.getLanguages().forEach((lang) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lang-btn';
+          btn.textContent = `${lang.flag} ${lang.label}`;
+          btn.setAttribute('aria-pressed', String(this.i18n.lang === lang.code));
+          btn.addEventListener('click', () => {
+            this.sound.playSelect();
+            this.i18n.setLang(lang.code);
+          });
+          langWrap.appendChild(btn);
+        });
+      }
+    }
+
+    async _copyFriendCode(btn) {
+      if (!this.social) return;
+      const code = this.social.getFriendCode();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(code);
+        }
+      } catch {
+        // Ignore clipboard errors in headless environments
+      }
+      if (btn) {
+        const orig = this.t('authCopyCode');
+        btn.textContent = this.t('authCopied');
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      }
+    }
+
+    // ========== CHAT AO VIVO ==========
+    _showChatFeedback(msg, kind = 'info') {
+      const el = document.getElementById('chat-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `shop-feedback ${kind}`;
+    }
+
+    _clearChatFeedback() {
+      const el = document.getElementById('chat-feedback');
+      if (!el) return;
+      el.textContent = '';
+      el.className = 'shop-feedback hidden';
+    }
+
+    _switchChatTab(tabName) {
+      if (!this.social) return;
+      this.social.activeChatChannel = tabName;
+      this._clearChatFeedback();
+      document.querySelectorAll('[data-chat-tab]').forEach((t) => {
+        t.setAttribute('aria-selected', String(t.getAttribute('data-chat-tab') === tabName));
+      });
+      if (tabName === 'dm' && !this.social.activeDmFriendId && this.social.friendsState.friends.length > 0) {
+        this.social.activeDmFriendId = this.social.friendsState.friends[0].id;
+      }
+      this.social.loadHistory(tabName, this.save.clanName, this.social.activeDmFriendId).then(() => {
+        if (this.dlgChat && this.dlgChat.open) this._renderChatDialog();
+      });
+      this._renderChatDialog();
+    }
+
+    _renderChatDialog() {
+      if (!this.social) return;
+      const statusPill = document.getElementById('chat-status-pill');
+      if (statusPill) {
+        const isLive = this.social.liveConnected;
+        statusPill.classList.toggle('live', isLive);
+        statusPill.textContent = isLive
+          ? `${this.t('chatStatusLive')} · ${this.t('chatOnlineCount', { n: this.social.onlineCount })}`
+          : this.t('chatStatusLocal');
+      }
+
+      const chan = this.social.activeChatChannel || 'global';
+      const chatInp = document.getElementById('chat-input');
+      if (chatInp) {
+        chatInp.placeholder = chan === 'dm'
+          ? this.t('chatPlaceholderDm')
+          : chan === 'clan'
+            ? this.t('chatPlaceholderClan')
+            : this.t('chatPlaceholderGlobal');
+      }
+
+      document.querySelectorAll('[data-chat-tab]').forEach((t) => {
+        t.setAttribute('aria-selected', String(t.getAttribute('data-chat-tab') === chan));
+      });
+
+      const dmBar = document.getElementById('chat-dm-bar');
+      const dmFriends = document.getElementById('chat-dm-friends');
+      const friends = this.social.friendsState.friends || [];
+      if (chan === 'dm') {
+        dmBar.classList.remove('hidden');
+        dmFriends.innerHTML = '';
+        if (friends.length === 0) {
+          const emptyTip = document.createElement('span');
+          emptyTip.textContent = this.t('chatNoFriendsYet');
+          dmFriends.appendChild(emptyTip);
+        } else {
+          friends.forEach((f) => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'dm-pill';
+            pill.textContent = `${f.clanEmblem || '🛡️'} ${f.username}`;
+            pill.setAttribute('aria-pressed', String(this.social.activeDmFriendId === f.id));
+            pill.addEventListener('click', () => {
+              this.social.activeDmFriendId = f.id;
+              this.social.loadHistory('dm', this.save.clanName, f.id);
+              this._renderChatDialog();
+            });
+            dmFriends.appendChild(pill);
+          });
+        }
+      } else {
+        dmBar.classList.add('hidden');
+      }
+
+      const feed = document.getElementById('chat-feed');
+      feed.innerHTML = '';
+      const msgs = this.social.getMessagesFor(chan, this.social.activeDmFriendId);
+      const me = this.social.getUser();
+      const myId = me ? me.id : 'guest';
+
+      if (msgs.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'chat-empty';
+        empty.textContent = this.t('chatEmpty');
+        feed.appendChild(empty);
+      } else {
+        msgs.forEach((m) => {
+          const card = document.createElement('div');
+          const isMine = m.fromId && m.fromId === myId;
+          card.className = `chat-msg ${isMine ? 'mine' : ''}`;
+
+          const head = document.createElement('div');
+          head.className = 'chat-msg-head';
+
+          const author = document.createElement('span');
+          author.className = 'chat-msg-author';
+
+          const emb = document.createElement('span');
+          emb.textContent = m.fromEmblem || '🛡️';
+          const uname = document.createElement('span');
+          uname.textContent = `${m.fromName || this.t('chatGuestLabel')}${m.isPi ? ' π' : ''}`;
+          const clan = document.createElement('span');
+          clan.className = 'chat-msg-clan';
+          clan.textContent = m.fromClan ? `· ${m.fromClan}` : '';
+
+          author.append(emb, uname, clan);
+
+          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel') && !friends.some((f) => f.username === m.fromName)) {
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'chat-add-btn';
+            addBtn.textContent = this.t('chatAddFriendTip');
+            addBtn.addEventListener('click', async () => {
+              try {
+                await this.social.addFriend(m.fromName);
+                this.sound.playUpgrade();
+                this._renderChatDialog();
+              } catch {
+                // Ignore if guest or not found
+              }
+            });
+            author.appendChild(addBtn);
+          }
+
+          const time = document.createElement('span');
+          time.className = 'chat-msg-time tabular';
+          const dt = new Date(m.ts || Date.now());
+          time.textContent = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+          head.append(author, time);
+
+          const body = document.createElement('p');
+          body.className = 'chat-msg-body';
+          body.textContent = m.text;
+
+          card.append(head, body);
+          feed.appendChild(card);
+        });
+        feed.scrollTop = feed.scrollHeight;
+      }
+    }
+
+    // ========== AMIGOS & DUELOS ==========
+    _showFriendsFeedback(msg, kind = 'info') {
+      const el = document.getElementById('friends-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `shop-feedback ${kind}`;
+    }
+
+    _clearFriendsFeedback() {
+      const el = document.getElementById('friends-feedback');
+      if (!el) return;
+      el.textContent = '';
+      el.className = 'shop-feedback hidden';
+    }
+
+    _renderFriendsDialog() {
+      if (!this.social) return;
+      document.getElementById('friends-my-code').textContent = this.social.getFriendCode();
+      const st = this.social.friendsState;
+      const incoming = st.incomingRequests || [];
+      const friends = st.friends || [];
+      const suggested = st.suggested || [];
+
+      const reqSec = document.getElementById('friends-requests-section');
+      const reqList = document.getElementById('friends-requests-list');
+      document.getElementById('lbl-friends-requests').textContent = this.t('friendsRequestsTitle', { n: incoming.length });
+      reqSec.classList.toggle('hidden', incoming.length === 0);
+      reqList.innerHTML = '';
+      incoming.forEach((req) => {
+        const u = req.user;
+        const row = this._buildFriendRow(u, [
+          {
+            label: this.t('friendsAccept'),
+            cls: 'btn-mini btn-mini-green',
+            onClick: async () => {
+              await this.social.respondFriendRequest(req.requestId, 'accept');
+              this.sound.playUpgrade();
+              this._renderFriendsDialog();
+            }
+          },
+          {
+            label: this.t('friendsReject'),
+            cls: 'btn-mini btn-mini-danger',
+            onClick: async () => {
+              await this.social.respondFriendRequest(req.requestId, 'reject');
+              this._renderFriendsDialog();
+            }
+          }
+        ]);
+        reqList.appendChild(row);
+      });
+
+      document.getElementById('lbl-friends-list').textContent = this.t('friendsListTitle', { n: friends.length });
+      const fList = document.getElementById('friends-list');
+      fList.innerHTML = '';
+      if (friends.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'dialog-intro';
+        p.textContent = this.t('friendsEmpty');
+        fList.appendChild(p);
+      } else {
+        friends.forEach((f) => {
+          const row = this._buildFriendRow(f, [
+            {
+              label: this.t('friendsChat'),
+              cls: 'btn-mini',
+              onClick: () => {
+                this.dlgFriends.close();
+                this.social.chatOpen = true;
+                this.social.activeChatChannel = 'dm';
+                this.social.activeDmFriendId = f.id;
+                this.social.loadHistory('dm', this.save.clanName, f.id);
+                this._renderChatDialog();
+                this.dlgChat.showModal();
+              }
+            },
+            {
+              label: `⚔️ ${this.t('friendsChallenge')}`,
+              cls: 'btn-mini btn-mini-battle',
+              onClick: () => {
+                this.dlgFriends.close();
+                this.startFriendlyBattle(f);
+              }
+            },
+            {
+              label: '✕',
+              cls: 'btn-mini btn-mini-danger',
+              ariaLabel: this.t('friendsRemove'),
+              onClick: async () => {
+                await this.social.removeFriend(f.id);
+                this._renderFriendsDialog();
+              }
+            }
+          ]);
+          fList.appendChild(row);
+        });
+      }
+
+      document.getElementById('lbl-friends-suggested').textContent = this.t('friendsSuggestedTitle');
+      const sList = document.getElementById('friends-suggested-list');
+      sList.innerHTML = '';
+      suggested.forEach((u) => {
+        const row = this._buildFriendRow(u, [
+          {
+            label: `+ ${this.t('friendsAddBtn')}`,
+            cls: 'btn-mini btn-mini-green',
+            onClick: async () => {
+              try {
+                const res = await this.social.addFriend(u.friendCode || u.username);
+                this.sound.playUpgrade();
+                this._showFriendsFeedback(
+                  res && res.status === 'accepted'
+                    ? this.t('friendsAcceptedToast', { name: `@${u.username}` })
+                    : this.t('friendsAddedToast', { name: `@${u.username}` }),
+                  'ok'
+                );
+                this._renderFriendsDialog();
+              } catch (err) {
+                this._showFriendsFeedback(err.message, 'err');
+              }
+            }
+          }
+        ]);
+        sList.appendChild(row);
+      });
+    }
+
+    _buildFriendRow(user, actions) {
+      const row = document.createElement('div');
+      row.className = 'friend-row';
+
+      const meta = document.createElement('div');
+      meta.className = 'friend-meta';
+
+      const avatar = document.createElement('span');
+      avatar.className = 'friend-avatar';
+      avatar.textContent = user.clanEmblem || '🛡️';
+
+      const info = document.createElement('div');
+      info.className = 'friend-info';
+
+      const title = document.createElement('strong');
+      title.textContent = `@${user.username}${user.isPi ? ' π' : ''}`;
+
+      const sub = document.createElement('span');
+      const statusSpan = document.createElement('span');
+      statusSpan.className = user.online ? 'status-dot-on' : 'status-dot-off';
+      statusSpan.textContent = user.online ? `● ${this.t('friendsOnline')}` : `○ ${this.t('friendsOffline')}`;
+      const clanTxt = document.createTextNode(` · ${user.clanName || ''} · `);
+      const codeSpan = document.createElement('span');
+      codeSpan.className = 'friend-code-tag tabular';
+      codeSpan.textContent = user.friendCode || '';
+      sub.style.display = 'flex';
+      sub.style.gap = '0.25rem';
+      sub.style.flexWrap = 'wrap';
+      sub.append(statusSpan, clanTxt, codeSpan);
+
+      info.append(title, sub);
+      meta.append(avatar, info);
+
+      const btns = document.createElement('div');
+      btns.className = 'friend-btns';
+      actions.forEach((a) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = a.cls;
+        b.textContent = a.label;
+        if (a.ariaLabel) b.setAttribute('aria-label', a.ariaLabel);
+        b.addEventListener('click', a.onClick);
+        btns.appendChild(b);
+      });
+
+      row.append(meta, btns);
+      return row;
+    }
+
+    startFriendlyBattle(friend) {
+      this._friendlyOpponent = friend;
+      const deck = Array.isArray(friend.deck) && friend.deck.length >= 4
+        ? friend.deck
+        : ['guerreiro', 'arqueira', 'cavaleiro', 'mago', 'bolafogo', 'gigante'];
+      const customRival = {
+        id: friend.id,
+        name: `${friend.username} (${friend.clanName || this.t('friendlyTag')})`,
+        emblem: friend.clanEmblem || '⚔️',
+        banner: '#a82c2c',
+        rewardGold: 110,
+        rewardLoss: 35,
+        elixirMult: 0.96,
+        towerMult: 1.0,
+        unitLevel: 2,
+        deck,
+        isFriendly: true
+      };
+      this.startBattle(null, customRival);
     }
 
     // ========== PI NETWORK & LOJA DO CLÃ ==========
@@ -776,21 +1623,30 @@
               txid: recoveredOrder.txid || '',
               amountPi: item.pricePi,
               mode: this.pi.sandbox ? 'sandbox' : 'mainnet',
-              date: new Date().toLocaleDateString('pt-BR')
+              date: new Date().toLocaleDateString()
             });
-            this._showShopFeedback(`Compra pendente recuperada: ${item.name}!`, 'ok');
+            const itemName = this.t(`shopItems.${item.id}.name`);
+            this._showShopFeedback(this.t('shopRecovered', { name: itemName }), 'ok');
           }
         });
         this.save.piUser = result.user;
         persistSave(this.save);
+        if (this.social) {
+          const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+          await this.social.linkPiUser(result, this.save.clanName, this.save.clanEmblem, totalCrowns);
+        }
         await this._syncPiOrders();
         this._renderHome();
+        if (this.dlgAuth && this.dlgAuth.open) {
+          this._renderAuthDialog();
+          this._showAuthFeedback(this.t('shopPiConnected', { user: result.user.username }), 'ok');
+        }
         if (this.dlgShop && this.dlgShop.open) {
           this._renderShopDialog();
           if (result.mode === 'demo') {
-            this._showShopFeedback('Conectado em Modo Demonstração. No Pi Browser usará sua carteira Pi real.', 'info');
+            this._showShopFeedback(this.t('shopDemoConnected'), 'info');
           } else {
-            this._showShopFeedback(`Conta Pi conectada: @${result.user.username}!`, 'ok');
+            this._showShopFeedback(this.t('shopPiConnected', { user: result.user.username }), 'ok');
           }
         } else if (fromShop) {
           this._renderShopDialog();
@@ -798,7 +1654,10 @@
         }
       } catch (err) {
         if (this.dlgShop && this.dlgShop.open) {
-          this._showShopFeedback(err.message || 'Não foi possível conectar com a Pi Network.', 'err');
+          this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
+        }
+        if (this.dlgAuth && this.dlgAuth.open) {
+          this._showAuthFeedback(err.message || this.t('shopPiError'), 'err');
         }
       } finally {
         if (authBtn) authBtn.disabled = false;
@@ -818,7 +1677,7 @@
           txid: order.txid || '',
           amountPi: order.amountPi || item.pricePi,
           mode: order.sandbox ? 'sandbox' : 'mainnet',
-          date: order.completedAt ? new Date(order.completedAt).toLocaleDateString('pt-BR') : new Date().toLocaleDateString('pt-BR')
+          date: order.completedAt ? new Date(order.completedAt).toLocaleDateString() : new Date().toLocaleDateString()
         }, true);
         changed = true;
       });
@@ -836,28 +1695,26 @@
       const subEl = document.getElementById('shop-pi-sub');
       const authBtn = document.getElementById('btn-shop-auth');
       const piUser = (this.pi && this.pi.user) || this.save.piUser;
-      const modeText = this.pi ? this.pi.getModeLabel() : 'Modo Demonstração (offline)';
+      const modeText = this.pi ? this.pi.getModeLabel(this.i18n) : this.t('modeStaticDemo');
 
       if (piUser && piUser.username) {
         statusEl.textContent = `@${piUser.username} · ${modeText}`;
-        subEl.textContent = piUser.demo
-          ? 'Compras simuladas para teste fora do Pi Browser.'
-          : 'Carteira Pi conectada com aprovação segura no servidor.';
-        authBtn.textContent = 'Trocar';
+        subEl.textContent = piUser.demo ? this.t('shopDemoSub') : this.t('shopLiveSub');
+        authBtn.textContent = this.t('switchBtn');
       } else {
         statusEl.textContent = modeText;
         subEl.textContent = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend()
-          ? 'Toque em Conectar para entrar com sua conta Pi.'
-          : 'Fora do Pi Browser ou sem servidor: você pode testar a loja em modo demo.';
-        authBtn.textContent = 'Conectar';
+          ? this.t('shopConnectPrompt')
+          : this.t('shopDemoPrompt');
+        authBtn.textContent = this.t('connectBtn');
       }
 
       const boostBar = document.getElementById('shop-boost-bar');
       if (this.save.goldBoostPct > 0 || this.save.vipFrame) {
         const parts = [];
-        if (this.save.goldBoostPct > 0) parts.push(`+${this.save.goldBoostPct}% Ouro por batalha`);
-        if (this.save.vipFrame) parts.push('Moldura VIP ativa');
-        boostBar.textContent = `⭐ Bônus ativos: ${parts.join(' · ')}`;
+        if (this.save.goldBoostPct > 0) parts.push(this.t('shopBoostGold', { pct: this.save.goldBoostPct }));
+        if (this.save.vipFrame) parts.push(this.t('shopVipFrame'));
+        boostBar.textContent = `${this.t('shopBonusPrefix')} ${parts.join(' · ')}`;
         boostBar.classList.remove('hidden');
       } else {
         boostBar.classList.add('hidden');
@@ -869,19 +1726,22 @@
         const owned = item.oneTime && this.save.ownedItems.includes(item.id);
         const card = document.createElement('div');
         card.className = `shop-card ${item.category === 'vip' || item.category === 'bundle' ? 'is-vip' : ''}`;
+        const iName = this.t(`shopItems.${item.id}.name`);
+        const iBadge = item.badge ? this.t(`shopItems.${item.id}.badge`) : '';
+        const iDesc = this.t(`shopItems.${item.id}.desc`);
         const goldBtnHtml = item.priceGold > 0
-          ? `<button type="button" class="btn-buy-gold" ${this.save.gold >= item.priceGold && !this._shopBusy ? '' : 'disabled'}>ou 🪙 ${item.priceGold}</button>`
+          ? `<button type="button" class="btn-buy-gold" ${this.save.gold >= item.priceGold && !this._shopBusy ? '' : 'disabled'}>${this.t('orGoldBtn', { gold: item.priceGold })}</button>`
           : '';
         card.innerHTML = `
-          ${item.badge ? `<span class="shop-badge">${item.badge}</span>` : ''}
+          ${iBadge ? `<span class="shop-badge">${iBadge}</span>` : ''}
           <div class="shop-card-top">
             <span class="shop-icon" aria-hidden="true">${item.icon}</span>
-            <strong>${item.name}</strong>
+            <strong>${iName}</strong>
           </div>
-          <p class="shop-desc">${item.desc}</p>
+          <p class="shop-desc">${iDesc}</p>
           <div class="shop-actions">
             <button type="button" class="btn-buy-pi" ${owned || this._shopBusy ? 'disabled' : ''}>
-              ${owned ? 'Adquirido ✓' : `Comprar · π ${item.pricePi.toFixed(1)}`}
+              ${owned ? this.t('ownedCheck') : this.t('buyPiBtn', { price: item.pricePi.toFixed(1) })}
             </button>
             ${goldBtnHtml}
           </div>
@@ -898,17 +1758,21 @@
       });
 
       const history = this.save.purchaseHistory || [];
-      document.getElementById('shop-history-count').textContent = String(history.length);
+      const sumEl = document.getElementById('shop-history-summary');
+      if (sumEl) {
+        sumEl.innerHTML = this.t('historySummary', { count: `<span id="shop-history-count">${history.length}</span>` });
+      }
       const list = document.getElementById('shop-history-list');
       list.innerHTML = '';
       if (history.length === 0) {
-        list.innerHTML = '<span>Nenhuma compra realizada ainda.</span>';
+        list.innerHTML = `<span>${this.t('historyEmpty')}</span>`;
       } else {
         history.slice(0, 10).forEach((h) => {
           const row = document.createElement('div');
           row.className = 'history-row';
-          const tag = h.mode === 'demo' ? ' (demo)' : h.mode === 'sandbox' ? ' (testnet)' : h.mode === 'gold' ? ' (ouro)' : '';
-          row.innerHTML = `<span><strong>${h.name}</strong>${tag}</span><span class="tabular">${h.priceLabel} · ${h.date}</span>`;
+          const tag = h.mode === 'demo' ? ' (demo)' : h.mode === 'sandbox' ? ' (testnet)' : h.mode === 'gold' ? ' (gold)' : '';
+          const hName = h.itemId ? this.t(`shopItems.${h.itemId}.name`) : h.name;
+          row.innerHTML = `<span><strong>${hName}</strong>${tag}</span><span class="tabular">${h.priceLabel} · ${h.date}</span>`;
           list.appendChild(row);
         });
       }
@@ -919,27 +1783,28 @@
       if (item.oneTime && this.save.ownedItems.includes(item.id)) return;
       this.sound.unlock();
       this._shopBusy = true;
-      this._showShopFeedback(`Processando ${item.name} na Pi Network...`, 'info');
+      const iName = this.t(`shopItems.${item.id}.name`);
+      this._showShopFeedback(this.t('shopProcessing', { name: iName }), 'info');
       this._renderShopDialog();
 
       try {
         const res = await this.pi.purchaseWithPi(item, { clanName: this.save.clanName });
         if (res.status === 'cancelled') {
-          this._showShopFeedback('Compra cancelada. Nenhum valor foi cobrado.', 'info');
+          this._showShopFeedback(this.t('shopCancelled'), 'info');
         } else if (res.status === 'completed' || res.status === 'demo_completed') {
           const bonusMsg = this._applyItemRewards(item, {
             paymentId: res.paymentId,
             txid: res.txid,
             amountPi: item.pricePi,
             mode: res.mode,
-            date: new Date().toLocaleDateString('pt-BR')
+            date: new Date().toLocaleDateString()
           });
           this.sound.playUpgrade();
-          const suffix = res.mode === 'demo' ? ' (simulado em modo demo)' : '';
-          this._showShopFeedback(`✅ ${item.name} liberado! ${bonusMsg}${suffix}`, 'ok');
+          const suffix = res.mode === 'demo' ? this.t('shopDemoNote') : '';
+          this._showShopFeedback(`${this.t('shopUnlocked', { name: iName, notes: bonusMsg })}${suffix}`, 'ok');
         }
       } catch (err) {
-        this._showShopFeedback(err.message || 'Erro ao processar pagamento Pi.', 'err');
+        this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
       } finally {
         this._shopBusy = false;
         this._renderShopDialog();
@@ -957,45 +1822,45 @@
         amountPi: 0,
         priceLabel: `🪙 ${item.priceGold}`,
         mode: 'gold',
-        date: new Date().toLocaleDateString('pt-BR')
+        date: new Date().toLocaleDateString()
       });
       this.sound.playUpgrade();
-      this._showShopFeedback(`✅ ${item.name} aberto! ${bonusMsg}`, 'ok');
+      const iName = this.t(`shopItems.${item.id}.name`);
+      this._showShopFeedback(this.t('shopOpened', { name: iName, notes: bonusMsg }), 'ok');
       this._renderShopDialog();
       this._renderHome();
     }
 
     _applyItemRewards(item, receipt, skipPersist = false) {
       if (receipt && receipt.paymentId && this.save.processedPaymentIds.includes(receipt.paymentId)) {
-        return 'Já entregue anteriormente.';
+        return '';
       }
       const notes = [];
       if (item.gold) {
         this.save.gold += item.gold;
-        notes.push(`+${item.gold} Ouro`);
+        notes.push(`+${item.gold}`);
       }
       if (item.upgradeRandomCard) {
         const upgradable = ALL_CARD_IDS.filter((id) => (this.save.levels[id] || 1) < 5);
         if (upgradable.length > 0) {
           const chosen = upgradable[Math.floor(Math.random() * upgradable.length)];
           this.save.levels[chosen] = (this.save.levels[chosen] || 1) + 1;
-          notes.push(`${CARD_DEFS[chosen].name} → Nv.${this.save.levels[chosen]}`);
+          notes.push(`${this.t(`cards.${chosen}.name`)} → Nv.${this.save.levels[chosen]}`);
         } else {
           this.save.gold += 350;
-          notes.push('Todas no máximo (+350 Ouro)');
+          notes.push('+350');
         }
       }
       if (item.emblemUnlock && !this.save.unlockedEmblems.includes(item.emblemUnlock)) {
         this.save.unlockedEmblems.push(item.emblemUnlock);
-        notes.push(`Emblema ${item.emblemUnlock}`);
+        notes.push(item.emblemUnlock);
       }
       if (item.goldBoostPct && item.goldBoostPct > (this.save.goldBoostPct || 0)) {
         this.save.goldBoostPct = item.goldBoostPct;
-        notes.push(`+${item.goldBoostPct}% Ouro/batalha`);
+        notes.push(`+${item.goldBoostPct}%`);
       }
       if (item.category === 'vip') {
         this.save.vipFrame = true;
-        notes.push('Moldura VIP');
       }
       if (item.oneTime && !this.save.ownedItems.includes(item.id)) {
         this.save.ownedItems.push(item.id);
@@ -1004,10 +1869,11 @@
         this.save.processedPaymentIds.push(receipt.paymentId);
         this.save.purchaseHistory.unshift({
           paymentId: receipt.paymentId,
+          itemId: item.id,
           name: item.name,
           priceLabel: receipt.priceLabel || `π ${Number(receipt.amountPi || item.pricePi).toFixed(1)}`,
           mode: receipt.mode || 'demo',
-          date: receipt.date || new Date().toLocaleDateString('pt-BR')
+          date: receipt.date || new Date().toLocaleDateString()
         });
         if (this.save.purchaseHistory.length > 30) {
           this.save.purchaseHistory.length = 30;
@@ -1018,18 +1884,24 @@
     }
 
     // ========== BATTLE LIFECYCLE ==========
-    startBattle(rivalId) {
-      this.rival = RIVALS.find((r) => r.id === rivalId) || RIVALS[0];
-      this.save.selectedRival = this.rival.id;
-      persistSave(this.save);
+    startBattle(rivalId, customRival = null) {
+      if (customRival) {
+        this.rival = customRival;
+      } else {
+        this._friendlyOpponent = null;
+        this.rival = RIVALS.find((r) => r.id === rivalId) || RIVALS[0];
+        this.save.selectedRival = this.rival.id;
+        persistSave(this.save);
+      }
 
       this.screenHome.classList.add('hidden');
       this.screenBattle.classList.remove('hidden');
 
+      const enemyDisplayName = this.rival.isFriendly ? this.rival.name : this.t(`rivals.${this.rival.id}.name`);
       this.hudEnemyEmblem.textContent = this.rival.emblem;
-      this.hudEnemyName.textContent = this.rival.name;
+      this.hudEnemyName.textContent = enemyDisplayName;
       this.hudEnemyCrowns.textContent = '👑 0';
-      this.phaseLabel = 'Batalha';
+      this.phaseLabel = this.t('phaseBattle');
       this._updateScoreUI();
       this.hudTimer.classList.remove('urgent');
       this.elixirRateBadge.classList.add('hidden');
@@ -1078,7 +1950,7 @@
       this._renderHand();
       this._updateElixirUI();
       this._updateTimerUI();
-      this._showBanner(`⚔️ ${this.rival.name}`, 1.7);
+      this._showBanner(`⚔️ ${enemyDisplayName}`, 1.7);
       this.sound.playBattleStart();
 
       this.lastTs = performance.now();
@@ -1126,18 +1998,19 @@
       this.cardHandEl.innerHTML = '';
       this.hand.forEach((cardId, idx) => {
         const def = CARD_DEFS[cardId];
+        const cName = this.t(`cards.${cardId}.name`);
         const lvl = this.save.levels[cardId] || 1;
         const canAfford = this.playerElixir >= def.cost;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `battle-card ${def.type === 'spell' ? 'is-spell' : ''} ${canAfford ? '' : 'cant-afford'} ${this.selectedSlot === idx ? 'selected' : ''}`;
-        btn.setAttribute('aria-label', `${def.name}, custo ${def.cost} energia, nível ${lvl}`);
+        btn.setAttribute('aria-label', `${cName}, ${def.cost}, Nv.${lvl}`);
         btn.dataset.slot = String(idx);
         btn.innerHTML = `
           <span class="card-cost tabular">${def.cost}</span>
           <span class="card-lvl">Nv.${lvl}</span>
           <span class="card-art">${CARD_SVGS[cardId]}</span>
-          <span class="card-name">${def.name}</span>
+          <span class="card-name">${cName}</span>
           <span class="card-hotkey">${idx + 1}</span>
         `;
         btn.addEventListener('pointerdown', (e) => {
@@ -1191,9 +2064,7 @@
     _updateDeployHint() {
       if (this.selectedSlot >= 0) {
         const def = CARD_DEFS[this.hand[this.selectedSlot]];
-        this.deployHint.textContent = def.type === 'spell'
-          ? 'Feitiço: toque ou solte em qualquer ponto da arena'
-          : 'Toque ou solte na área azul para invocar';
+        this.deployHint.textContent = def.type === 'spell' ? this.t('hintSpell') : this.t('hintTroop');
         this.deployHint.classList.remove('hidden');
       } else {
         this.deployHint.classList.add('hidden');
@@ -1257,7 +2128,7 @@
       const def = CARD_DEFS[cardId];
       if (this.playerElixir < def.cost) return;
       if (!this._isValidDeploy(def, wx, wy, 'player')) {
-        this._addFloatText(wx, wy, 'Área inválida!', '#ff9b8f', 0.9);
+        this._addFloatText(wx, wy, this.t('invalidArea'), '#ff9b8f', 0.9);
         return;
       }
       this.playerElixir -= def.cost;
@@ -1376,7 +2247,7 @@
         this.doubleElixirAnnounced = true;
         this.elixirRateBadge.classList.remove('hidden');
         this.elixirFill.classList.add('double');
-        this._showBanner('⚡ ENERGIA 2×!', 1.5);
+        this._showBanner(this.t('bannerDoubleElixir'), 1.5);
         this.sound.playDoubleElixir();
       }
       if (this.timeLeft <= 0) {
@@ -1388,9 +2259,9 @@
           // Sudden death overtime!
           this.overtime = true;
           this.timeLeft = OVERTIME_SECONDS;
-          this.phaseLabel = 'Morte Súbita';
+          this.phaseLabel = this.t('phaseOvertime');
           this._updateScoreUI();
-          this._showBanner('🔥 MORTE SÚBITA!', 1.7);
+          this._showBanner(this.t('bannerOvertime'), 1.7);
           this.sound.playDoubleElixir();
         } else {
           this.timeLeft = 0;
@@ -1578,7 +2449,7 @@
             const dmg = u.charging ? Math.round(u.dmg * u.chargeMult) : u.dmg;
             if (u.charging) {
               this._spawnBurst(target.x, target.y, '#ffe066', 10);
-              this._addFloatText(target.x, target.y - 0.8, 'INVESTIDA!', '#ffe066', 0.85);
+              this._addFloatText(target.x, target.y - 0.8, this.t('chargeCallout'), '#ffe066', 0.85);
             }
             u.charging = false;
             u.chargeDist = 0;
@@ -1814,12 +2685,12 @@
         if (tw.side === 'enemy') {
           this.playerCrowns = Math.min(3, this.playerCrowns + 1);
           this._updateScoreUI();
-          this._showBanner('👑 TORRE INIMIGA DESTRUÍDA!', 1.6);
+          this._showBanner(this.t('bannerEnemyTower'), 1.6);
         } else {
           this.enemyCrowns = Math.min(3, this.enemyCrowns + 1);
           this.hudEnemyCrowns.textContent = `👑 ${this.enemyCrowns}`;
           this._updateScoreUI();
-          this._showBanner('⚠️ TORRE PERDIDA!', 1.4);
+          this._showBanner(this.t('bannerLostTower'), 1.4);
         }
       }
     }
@@ -1919,7 +2790,7 @@
     }
 
     _updateScoreUI() {
-      const label = this.phaseLabel || 'Batalha';
+      const label = this.phaseLabel || this.t('phaseBattle');
       this.hudPhase.innerHTML = `${label} · <span id="hud-score" class="tabular">${this.playerCrowns}×${this.enemyCrowns}</span>`;
     }
 
@@ -1929,13 +2800,16 @@
 
       const pWin = this.playerCrowns > this.enemyCrowns;
       const isDraw = this.playerCrowns === this.enemyCrowns;
+      const enemyName = this.rival.isFriendly ? this.rival.name : this.t(`rivals.${this.rival.id}.name`);
 
       let goldEarned = this.rival.rewardLoss;
       if (pWin) {
         goldEarned = this.rival.rewardGold + this.playerCrowns * 15;
-        const prev = this.save.rivalCrowns[this.rival.id] || 0;
-        if (this.playerCrowns > prev) {
-          this.save.rivalCrowns[this.rival.id] = this.playerCrowns;
+        if (!this.rival.isFriendly) {
+          const prev = this.save.rivalCrowns[this.rival.id] || 0;
+          if (this.playerCrowns > prev) {
+            this.save.rivalCrowns[this.rival.id] = this.playerCrowns;
+          }
         }
         this.sound.playVictory();
       } else if (isDraw) {
@@ -1949,6 +2823,10 @@
       goldEarned += bonusGold;
       this.save.gold += goldEarned;
       persistSave(this.save);
+      if (this.social) {
+        const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+        this.social.syncProfile(this.save.clanName, this.save.clanEmblem, totalCrowns);
+      }
 
       const crownsEl = document.getElementById('result-crowns');
       crownsEl.innerHTML = [0, 1, 2].map((i) => `<span class="${i < this.playerCrowns ? '' : 'off'}">👑</span>`).join('');
@@ -1957,29 +2835,30 @@
       const subEl = document.getElementById('result-subtitle');
       titleEl.className = `result-title ${pWin ? 'win' : isDraw ? 'draw' : 'loss'}`;
       if (pWin) {
-        titleEl.textContent = this.playerCrowns === 3 ? 'Vitória Total!' : 'Vitória!';
-        subEl.textContent = `Você derrotou o Clã ${this.rival.name} (${this.playerCrowns} × ${this.enemyCrowns})`;
+        titleEl.textContent = this.playerCrowns === 3 ? this.t('victoryTotal') : this.t('victory');
+        subEl.textContent = this.t('resultWinSub', { name: enemyName, p: this.playerCrowns, e: this.enemyCrowns });
       } else if (isDraw) {
-        titleEl.textContent = 'Empate Épico!';
-        subEl.textContent = `Batalha equilibrada contra ${this.rival.name} (${this.playerCrowns} × ${this.enemyCrowns})`;
+        titleEl.textContent = this.t('drawTitle');
+        subEl.textContent = this.t('resultDrawSub', { name: enemyName, p: this.playerCrowns, e: this.enemyCrowns });
       } else {
-        titleEl.textContent = 'Derrota';
-        subEl.textContent = `O Clã ${this.rival.name} resistiu (${this.playerCrowns} × ${this.enemyCrowns}). Melhore suas cartas!`;
+        titleEl.textContent = this.t('defeatTitle');
+        subEl.textContent = this.t('resultLossSub', { name: enemyName, p: this.playerCrowns, e: this.enemyCrowns });
       }
 
       document.getElementById('result-rewards').innerHTML = `
-        <span class="reward-chip tabular">+🪙 ${goldEarned} Ouro${bonusGold > 0 ? ` (+${boostPct}%)` : ''}</span>
-        <span class="reward-chip tabular">👑 ${this.playerCrowns} Coroas</span>
+        <span class="reward-chip tabular">${this.t('rewardGoldChip', { amount: goldEarned })}${bonusGold > 0 ? ` (+${boostPct}%)` : ''}</span>
+        <span class="reward-chip tabular">${this.t('rewardCrownsChip', { count: this.playerCrowns })}</span>
       `;
 
-      const idx = RIVALS.findIndex((r) => r.id === this.rival.id);
+      const idx = this.rival.isFriendly ? -1 : RIVALS.findIndex((r) => r.id === this.rival.id);
       const nextBtn = document.getElementById('btn-result-next');
-      if (pWin && idx < RIVALS.length - 1) {
-        this._nextRivalId = RIVALS[idx + 1].id;
-        nextBtn.textContent = `Enfrentar ${RIVALS[idx + 1].name}`;
+      if (pWin && idx >= 0 && idx < RIVALS.length - 1) {
+        const nextR = RIVALS[idx + 1];
+        this._nextRivalId = nextR.id;
+        nextBtn.textContent = this.t('playNextBtn', { name: this.t(`rivals.${nextR.id}.name`) });
       } else {
         this._nextRivalId = this.rival.id;
-        nextBtn.textContent = 'Batalhar Novamente';
+        nextBtn.textContent = this.t('playAgainBtn');
       }
 
       this.dlgResult.showModal();
