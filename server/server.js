@@ -1,9 +1,11 @@
-// Guerra de Clãs — Backend Oficial Pi Network Platform API v2 (Node.js 22, zero dependências)
+// Guerra de Clãs — Backend Oficial: Pi Network v2 + Auth + Amigos + Chat ao Vivo (SSE)
+// Node.js 22+, zero dependências externas
 'use strict';
 
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const PORT = Number(process.env.PORT || 8787);
 const PI_API_KEY = (process.env.PI_API_KEY || '').trim();
@@ -13,6 +15,8 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const WEB_DIR = path.resolve(__dirname, '../web');
 const DATA_DIR = path.resolve(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const SOCIAL_FILE = path.join(DATA_DIR, 'social.json');
+const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 
 // Fonte única da verdade para validação de preços no servidor
 const CATALOG = {
@@ -37,15 +41,89 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
-function ensureOrdersStore() {
+let cachedSecret = null;
+function getSessionSecret() {
+  if (cachedSecret) return cachedSecret;
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    cachedSecret = process.env.SESSION_SECRET;
+    return cachedSecret;
+  }
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (fs.existsSync(SECRET_FILE)) {
+    cachedSecret = fs.readFileSync(SECRET_FILE, 'utf8').trim();
+    if (cachedSecret) return cachedSecret;
+  }
+  cachedSecret = crypto.randomBytes(32).toString('hex');
+  fs.writeFileSync(SECRET_FILE, cachedSecret, { mode: 0o600 });
+  return cachedSecret;
+}
+
+function ensureStores() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(ORDERS_FILE)) {
     fs.writeFileSync(ORDERS_FILE, JSON.stringify({ orders: {} }, null, 2), 'utf8');
   }
+  if (!fs.existsSync(SOCIAL_FILE)) {
+    const initialSocial = {
+      users: {
+        npc_valquiria: {
+          id: 'npc_valquiria',
+          username: 'Valquiria_BR',
+          usernameLower: 'valquiria_br',
+          friendCode: '#GDC-V4L1',
+          clanName: 'Escudo Solar',
+          clanEmblem: '⚔️',
+          crowns: 7,
+          isPi: false,
+          isBot: true,
+          createdAt: new Date().toISOString()
+        },
+        npc_mestrepi: {
+          id: 'npc_mestrepi',
+          username: 'MestrePi',
+          usernameLower: 'mestrepi',
+          friendCode: '#GDC-M3S7',
+          clanName: 'Guardiões Pi',
+          clanEmblem: '👑',
+          crowns: 9,
+          isPi: true,
+          isBot: true,
+          createdAt: new Date().toISOString()
+        },
+        npc_reiarthur: {
+          id: 'npc_reiarthur',
+          username: 'ReiArthur',
+          usernameLower: 'reiarthur',
+          friendCode: '#GDC-K1NG',
+          clanName: 'Távola Real',
+          clanEmblem: '🦁',
+          crowns: 5,
+          isPi: false,
+          isBot: true,
+          createdAt: new Date().toISOString()
+        }
+      },
+      friendships: [],
+      messages: [
+        {
+          id: 'msg-welcome-1',
+          channel: 'global',
+          fromId: 'npc_mestrepi',
+          fromName: 'MestrePi',
+          fromEmblem: '👑',
+          fromClan: 'Guardiões Pi',
+          isPi: true,
+          text: 'Bem-vindos à Arena de Guerra de Clãs! Quem aceita um duelo?',
+          ts: Date.now() - 120000
+        }
+      ]
+    };
+    fs.writeFileSync(SOCIAL_FILE, JSON.stringify(initialSocial, null, 2), 'utf8');
+  }
 }
 
 function readOrders() {
-  ensureOrdersStore();
+  ensureStores();
   try {
     const parsed = JSON.parse(fs.readFileSync(ORDERS_FILE, 'utf8'));
     return parsed && typeof parsed.orders === 'object' ? parsed : { orders: {} };
@@ -62,11 +140,163 @@ function saveOrder(paymentId, order) {
   fs.renameSync(tmp, ORDERS_FILE);
 }
 
+function readSocial() {
+  ensureStores();
+  try {
+    const parsed = JSON.parse(fs.readFileSync(SOCIAL_FILE, 'utf8'));
+    return {
+      users: parsed && typeof parsed.users === 'object' ? parsed.users : {},
+      friendships: Array.isArray(parsed && parsed.friendships) ? parsed.friendships : [],
+      messages: Array.isArray(parsed && parsed.messages) ? parsed.messages : []
+    };
+  } catch {
+    return { users: {}, friendships: [], messages: [] };
+  }
+}
+
+function saveSocial(social) {
+  const tmp = `${SOCIAL_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(social, null, 2), 'utf8');
+  fs.renameSync(tmp, SOCIAL_FILE);
+}
+
+// Hash & Session helpers
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, keyHex] = stored.split(':');
+  const expected = Buffer.from(keyHex, 'hex');
+  const derived = crypto.scryptSync(password, salt, 64);
+  if (expected.length !== derived.length) return false;
+  return crypto.timingSafeEqual(expected, derived);
+}
+
+function signToken(payload) {
+  const body = Buffer.from(JSON.stringify({
+    ...payload,
+    exp: Date.now() + 30 * 24 * 60 * 60 * 1000
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
+  const b1 = Buffer.from(sig);
+  const b2 = Buffer.from(expectedSig);
+  if (b1.length !== b2.length || !crypto.timingSafeEqual(b1, b2)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.uid || (parsed.exp && parsed.exp < Date.now())) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function makeFriendCode(seed) {
+  const h = crypto.createHash('sha1').update(`${seed}:${Date.now()}:${Math.random()}`).digest('hex').slice(0, 4).toUpperCase();
+  return `#GDC-${h}`;
+}
+
+function sanitizeUsername(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 20);
+}
+
+function validUsername(name) {
+  return /^[\p{L}\p{N}._-]{3,20}$/u.test(name);
+}
+
+function publicUser(u, onlineIds) {
+  return {
+    id: u.id,
+    username: u.username,
+    friendCode: u.friendCode,
+    clanName: u.clanName || 'Clã Escudo Azul',
+    clanEmblem: u.clanEmblem || '🛡️',
+    crowns: Number(u.crowns || 0),
+    isPi: Boolean(u.isPi),
+    isBot: Boolean(u.isBot),
+    online: Boolean(u.isBot || (onlineIds && onlineIds.has(u.id)))
+  };
+}
+
+// SSE Live Clients & Rate Limiting
+const sseClients = new Set(); // { res, userId, clanName }
+const chatRateMap = new Map();
+
+function getOnlineUserIds() {
+  const ids = new Set();
+  for (const c of sseClients) {
+    if (c.userId) ids.add(c.userId);
+  }
+  return ids;
+}
+
+function sendSseEvent(res, event, data) {
+  try {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  } catch {
+    // Ignore broken pipe; closed via req 'close'
+  }
+}
+
+function broadcastChatMessage(msg, social) {
+  for (const client of sseClients) {
+    if (msg.channel === 'global') {
+      sendSseEvent(client.res, 'message', msg);
+    } else if (msg.channel.startsWith('clan:')) {
+      if (client.clanKey && `clan:${client.clanKey}` === msg.channel) {
+        sendSseEvent(client.res, 'message', msg);
+      }
+    } else if (msg.channel.startsWith('dm:')) {
+      const parts = msg.channel.split(':');
+      if (client.userId && (client.userId === parts[1] || client.userId === parts[2])) {
+        sendSseEvent(client.res, 'message', msg);
+      }
+    }
+  }
+}
+
+function notifyUsers(userIds, event, payload) {
+  const targets = new Set(userIds.filter(Boolean));
+  for (const client of sseClients) {
+    if (client.userId && targets.has(client.userId)) {
+      sendSseEvent(client.res, event, payload);
+    }
+  }
+}
+
+function broadcastPresence() {
+  const count = Math.max(1, sseClients.size);
+  for (const client of sseClients) {
+    sendSseEvent(client.res, 'presence', { online: count });
+  }
+}
+
+setInterval(() => {
+  for (const client of sseClients) {
+    try {
+      client.res.write(': keepalive\n\n');
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}, 20000).unref();
+
 function sendJson(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': CORS_ORIGIN,
-    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Cache-Control': 'no-store'
   });
@@ -96,6 +326,27 @@ function readJsonBody(req) {
     });
     req.on('error', reject);
   });
+}
+
+function getAuthSession(req) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  return verifyToken(token);
+}
+
+function requireAuthUser(req, res) {
+  const session = getAuthSession(req);
+  if (!session) {
+    sendJson(res, 401, { error: 'Sessão inválida ou expirada. Faça login.' });
+    return null;
+  }
+  const social = readSocial();
+  const user = social.users[session.uid];
+  if (!user) {
+    sendJson(res, 401, { error: 'Usuário não encontrado.' });
+    return null;
+  }
+  return { session, social, user };
 }
 
 async function piRequest(endpoint, options = {}) {
@@ -131,6 +382,10 @@ function isValidId(str) {
   return typeof str === 'string' && /^[A-Za-z0-9_-]{6,120}$/.test(str);
 }
 
+function dmChannelId(idA, idB) {
+  return idA < idB ? `dm:${idA}:${idB}` : `dm:${idB}:${idA}`;
+}
+
 function serveStatic(reqPath, res) {
   let cleanPath = reqPath === '/' ? '/index.html' : reqPath;
   try {
@@ -152,10 +407,11 @@ function serveStatic(reqPath, res) {
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
+    const isVolatile = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest';
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+      'Cache-Control': isVolatile ? 'no-cache' : 'public, max-age=3600'
     });
     res.end(content);
   });
@@ -168,7 +424,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': CORS_ORIGIN,
-      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type,Authorization'
     });
     res.end();
@@ -181,7 +437,8 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         service: 'guerra-de-clas-pi-backend',
         piApiConfigured: Boolean(PI_API_KEY),
-        validationKeyConfigured: Boolean(PI_VALIDATION_KEY)
+        validationKeyConfigured: Boolean(PI_VALIDATION_KEY),
+        features: ['pi-payments', 'auth', 'friends', 'live-chat']
       });
       return;
     }
@@ -201,6 +458,415 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ========== AUTH & PROFILES ==========
+    if (req.method === 'POST' && pathname === '/api/auth/register') {
+      const body = await readJsonBody(req);
+      const username = sanitizeUsername(body.username);
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!validUsername(username)) {
+        sendJson(res, 400, { error: 'Nome de usuário inválido (use 3–20 letras, números ou _).' });
+        return;
+      }
+      if (password.length < 6 || password.length > 128) {
+        sendJson(res, 400, { error: 'A senha deve ter pelo menos 6 caracteres.' });
+        return;
+      }
+      const social = readSocial();
+      const lower = username.toLowerCase();
+      const exists = Object.values(social.users).some((u) => u.usernameLower === lower);
+      if (exists) {
+        sendJson(res, 409, { error: 'Este nome de usuário já está em uso.' });
+        return;
+      }
+      const id = `usr_${crypto.randomBytes(6).toString('hex')}`;
+      const user = {
+        id,
+        username,
+        usernameLower: lower,
+        friendCode: makeFriendCode(username),
+        passwordHash: hashPassword(password),
+        clanName: typeof body.clanName === 'string' && body.clanName.trim() ? body.clanName.trim().slice(0, 20) : 'Clã Escudo Azul',
+        clanEmblem: typeof body.clanEmblem === 'string' && body.clanEmblem.trim() ? body.clanEmblem.trim().slice(0, 4) : '🛡️',
+        crowns: Number(body.crowns || 0),
+        isPi: false,
+        createdAt: new Date().toISOString()
+      };
+      social.users[id] = user;
+      saveSocial(social);
+      const token = signToken({ uid: id });
+      sendJson(res, 201, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/login') {
+      const body = await readJsonBody(req);
+      const username = sanitizeUsername(body.username);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const social = readSocial();
+      const user = Object.values(social.users).find((u) => u.usernameLower === username.toLowerCase());
+      if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+        sendJson(res, 401, { error: 'Usuário ou senha incorretos.' });
+        return;
+      }
+      const token = signToken({ uid: user.id });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/pi') {
+      const body = await readJsonBody(req);
+      if (!body.accessToken || typeof body.accessToken !== 'string') {
+        sendJson(res, 400, { error: 'accessToken ausente.' });
+        return;
+      }
+      const me = await piRequest('/v2/me', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${body.accessToken}` }
+      });
+      if (!me.ok || !me.data || !me.data.uid) {
+        sendJson(res, 401, { error: 'Token Pi inválido ou expirado.', details: me.data });
+        return;
+      }
+      const social = readSocial();
+      const piId = `pi_${me.data.uid}`;
+      let user = social.users[piId];
+      if (!user) {
+        const cleanName = sanitizeUsername(me.data.username || `Pioneer_${me.data.uid.slice(0, 5)}`);
+        user = {
+          id: piId,
+          piUid: me.data.uid,
+          username: cleanName,
+          usernameLower: cleanName.toLowerCase(),
+          friendCode: makeFriendCode(piId),
+          clanName: typeof body.clanName === 'string' && body.clanName.trim() ? body.clanName.trim().slice(0, 20) : 'Clã Pi Pioneer',
+          clanEmblem: typeof body.clanEmblem === 'string' && body.clanEmblem.trim() ? body.clanEmblem.trim().slice(0, 4) : '🛡️',
+          crowns: Number(body.crowns || 0),
+          isPi: true,
+          createdAt: new Date().toISOString()
+        };
+      } else {
+        user.username = sanitizeUsername(me.data.username || user.username);
+        user.usernameLower = user.username.toLowerCase();
+      }
+      social.users[piId] = user;
+      saveSocial(social);
+      const token = signToken({ uid: piId });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/auth/me') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/profile') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const body = await readJsonBody(req);
+      if (typeof body.clanName === 'string' && body.clanName.trim()) {
+        ctx.user.clanName = body.clanName.trim().slice(0, 20);
+      }
+      if (typeof body.clanEmblem === 'string' && body.clanEmblem.trim()) {
+        ctx.user.clanEmblem = body.clanEmblem.trim().slice(0, 4);
+      }
+      if (typeof body.crowns === 'number' && Number.isFinite(body.crowns) && body.crowns >= 0) {
+        ctx.user.crowns = Math.max(ctx.user.crowns || 0, Math.floor(body.crowns));
+      }
+      ctx.social.users[ctx.user.id] = ctx.user;
+      saveSocial(ctx.social);
+      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds()) });
+      return;
+    }
+
+    // ========== FRIENDS ==========
+    if (req.method === 'GET' && pathname === '/api/friends') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const online = getOnlineUserIds();
+      const myId = ctx.user.id;
+      const friends = [];
+      const incomingRequests = [];
+      const outgoingRequests = [];
+      const connectedIds = new Set([myId]);
+
+      for (const rel of ctx.social.friendships) {
+        if (rel.fromId !== myId && rel.toId !== myId) continue;
+        const otherId = rel.fromId === myId ? rel.toId : rel.fromId;
+        const other = ctx.social.users[otherId];
+        if (!other) continue;
+        connectedIds.add(otherId);
+        if (rel.status === 'accepted') {
+          friends.push({ ...publicUser(other, online), requestId: rel.id });
+        } else if (rel.status === 'pending') {
+          if (rel.toId === myId) {
+            incomingRequests.push({ requestId: rel.id, user: publicUser(other, online), createdAt: rel.createdAt });
+          } else {
+            outgoingRequests.push({ requestId: rel.id, user: publicUser(other, online), createdAt: rel.createdAt });
+          }
+        }
+      }
+
+      const suggested = Object.values(ctx.social.users)
+        .filter((u) => !connectedIds.has(u.id))
+        .slice(0, 8)
+        .map((u) => publicUser(u, online));
+
+      sendJson(res, 200, {
+        self: publicUser(ctx.user, online),
+        friends,
+        incomingRequests,
+        outgoingRequests,
+        suggested
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/friends/request') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const body = await readJsonBody(req);
+      const q = typeof body.query === 'string' ? body.query.trim() : '';
+      if (!q) {
+        sendJson(res, 400, { error: 'Informe um @nome ou código #GDC-...' });
+        return;
+      }
+      const cleanName = sanitizeUsername(q).toLowerCase();
+      const upperCode = q.toUpperCase();
+      const target = Object.values(ctx.social.users).find(
+        (u) => u.friendCode.toUpperCase() === upperCode || u.usernameLower === cleanName
+      );
+      if (!target) {
+        sendJson(res, 404, { error: 'Jogador não encontrado.' });
+        return;
+      }
+      if (target.id === ctx.user.id) {
+        sendJson(res, 400, { error: 'Você não pode adicionar a si mesmo.' });
+        return;
+      }
+      const existing = ctx.social.friendships.find(
+        (f) => (f.fromId === ctx.user.id && f.toId === target.id) || (f.fromId === target.id && f.toId === ctx.user.id)
+      );
+      if (existing) {
+        if (existing.status === 'accepted') {
+          sendJson(res, 409, { error: 'Vocês já são amigos.' });
+          return;
+        }
+        if (existing.fromId === target.id) {
+          existing.status = 'accepted';
+          saveSocial(ctx.social);
+          notifyUsers([ctx.user.id, target.id], 'friend_update', { type: 'accepted' });
+          sendJson(res, 200, { ok: true, status: 'accepted', target: publicUser(target, getOnlineUserIds()) });
+          return;
+        }
+        sendJson(res, 200, { ok: true, status: 'pending', target: publicUser(target, getOnlineUserIds()) });
+        return;
+      }
+
+      const rel = {
+        id: `fr_${crypto.randomBytes(6).toString('hex')}`,
+        fromId: ctx.user.id,
+        toId: target.id,
+        // NPCs/bots aceitam na hora para permitir testes e duelos imediatos
+        status: target.isBot ? 'accepted' : 'pending',
+        createdAt: new Date().toISOString()
+      };
+      ctx.social.friendships.push(rel);
+      saveSocial(ctx.social);
+      notifyUsers([ctx.user.id, target.id], 'friend_update', { type: rel.status });
+      sendJson(res, 201, { ok: true, status: rel.status, requestId: rel.id, target: publicUser(target, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/friends/respond') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const body = await readJsonBody(req);
+      const idx = ctx.social.friendships.findIndex(
+        (f) => f.id === body.requestId && f.toId === ctx.user.id && f.status === 'pending'
+      );
+      if (idx === -1) {
+        sendJson(res, 404, { error: 'Pedido não encontrado.' });
+        return;
+      }
+      const rel = ctx.social.friendships[idx];
+      if (body.action === 'accept') {
+        rel.status = 'accepted';
+      } else {
+        ctx.social.friendships.splice(idx, 1);
+      }
+      saveSocial(ctx.social);
+      notifyUsers([rel.fromId, rel.toId], 'friend_update', { type: body.action === 'accept' ? 'accepted' : 'rejected' });
+      sendJson(res, 200, { ok: true, action: body.action === 'accept' ? 'accepted' : 'rejected' });
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/friends/')) {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const friendId = decodeURIComponent(pathname.slice('/api/friends/'.length));
+      ctx.social.friendships = ctx.social.friendships.filter(
+        (f) => !((f.fromId === ctx.user.id && f.toId === friendId) || (f.fromId === friendId && f.toId === ctx.user.id))
+      );
+      saveSocial(ctx.social);
+      notifyUsers([ctx.user.id, friendId], 'friend_update', { type: 'removed' });
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // ========== LIVE CHAT (SSE + REST) ==========
+    if (req.method === 'GET' && pathname === '/api/chat/stream') {
+      const token = url.searchParams.get('token') || '';
+      const session = verifyToken(token);
+      const clanParam = (url.searchParams.get('clan') || '').trim().toLowerCase().slice(0, 24);
+      const social = readSocial();
+      const user = session ? social.users[session.uid] : null;
+      const clanKey = (user && user.clanName ? user.clanName.toLowerCase() : clanParam) || '';
+
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'Access-Control-Allow-Origin': CORS_ORIGIN,
+        'X-Accel-Buffering': 'no'
+      });
+
+      const client = { res, userId: user ? user.id : null, clanKey };
+      sseClients.add(client);
+      sendSseEvent(res, 'hello', {
+        online: sseClients.size,
+        authenticated: Boolean(user),
+        userId: client.userId
+      });
+      broadcastPresence();
+
+      req.on('close', () => {
+        sseClients.delete(client);
+        broadcastPresence();
+      });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/chat/history') {
+      const rawChannel = (url.searchParams.get('channel') || 'global').trim();
+      const social = readSocial();
+      if (rawChannel.startsWith('dm:')) {
+        const ctx = requireAuthUser(req, res);
+        if (!ctx) return;
+        const targetId = rawChannel.slice(3);
+        const chan = dmChannelId(ctx.user.id, targetId);
+        const msgs = social.messages.filter((m) => m.channel === chan).slice(-60);
+        sendJson(res, 200, { channel: chan, messages: msgs, online: Math.max(1, sseClients.size) });
+        return;
+      }
+      const chan = rawChannel === 'clan'
+        ? `clan:${((url.searchParams.get('clan') || 'geral').trim().toLowerCase().slice(0, 24))}`
+        : 'global';
+      const msgs = social.messages.filter((m) => m.channel === chan).slice(-60);
+      sendJson(res, 200, { channel: chan, messages: msgs, online: Math.max(1, sseClients.size) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/chat/send') {
+      const body = await readJsonBody(req);
+      const session = getAuthSession(req);
+      const social = readSocial();
+      const user = session ? social.users[session.uid] : null;
+      const rateKey = user ? user.id : (req.socket.remoteAddress || 'anon');
+      const now = Date.now();
+      const lastSent = chatRateMap.get(rateKey) || 0;
+      if (now - lastSent < 650) {
+        sendJson(res, 429, { error: 'Aguarde um instante antes de enviar outra mensagem.' });
+        return;
+      }
+      chatRateMap.set(rateKey, now);
+
+      const text = typeof body.text === 'string' ? body.text.trim().slice(0, 240) : '';
+      if (!text) {
+        sendJson(res, 400, { error: 'Mensagem vazia.' });
+        return;
+      }
+
+      let channel = 'global';
+      const reqChan = typeof body.channel === 'string' ? body.channel.trim() : 'global';
+      if (reqChan === 'clan') {
+        const cName = (user && user.clanName ? user.clanName : (typeof body.clanName === 'string' ? body.clanName : 'geral'))
+          .trim().toLowerCase().slice(0, 24);
+        channel = `clan:${cName || 'geral'}`;
+      } else if (reqChan.startsWith('dm:')) {
+        if (!user) {
+          sendJson(res, 401, { error: 'Faça login para enviar mensagens privadas.' });
+          return;
+        }
+        const toId = reqChan.slice(3);
+        if (!social.users[toId]) {
+          sendJson(res, 404, { error: 'Destinatário não encontrado.' });
+          return;
+        }
+        channel = dmChannelId(user.id, toId);
+      }
+
+      const senderName = user
+        ? user.username
+        : (sanitizeUsername(body.senderName || '') || 'Convidado');
+      const senderEmblem = user
+        ? user.clanEmblem
+        : (typeof body.senderEmblem === 'string' && body.senderEmblem.trim() ? body.senderEmblem.trim().slice(0, 4) : '🛡️');
+      const senderClan = user
+        ? user.clanName
+        : (typeof body.clanName === 'string' && body.clanName.trim() ? body.clanName.trim().slice(0, 20) : 'Clã');
+
+      const msg = {
+        id: `msg_${crypto.randomBytes(6).toString('hex')}`,
+        channel,
+        fromId: user ? user.id : null,
+        fromName: senderName,
+        fromEmblem: senderEmblem,
+        fromClan: senderClan,
+        isPi: Boolean(user && user.isPi),
+        text,
+        ts: now
+      };
+
+      social.messages.push(msg);
+      if (social.messages.length > 400) {
+        social.messages = social.messages.slice(-400);
+      }
+      saveSocial(social);
+      broadcastChatMessage(msg, social);
+
+      // Se enviou DM para um comandante NPC/bot, responde amigavelmente em tempo real
+      if (reqChan.startsWith('dm:')) {
+        const toId = reqChan.slice(3);
+        const target = social.users[toId];
+        if (target && target.isBot) {
+          setTimeout(() => {
+            const reply = {
+              id: `msg_${crypto.randomBytes(6).toString('hex')}`,
+              channel,
+              fromId: target.id,
+              fromName: target.username,
+              fromEmblem: target.clanEmblem,
+              fromClan: target.clanName,
+              isPi: Boolean(target.isPi),
+              text: 'Recebido, comandante! Quando quiser testar seu baralho, clique em Desafiar!',
+              ts: Date.now()
+            };
+            const cur = readSocial();
+            cur.messages.push(reply);
+            saveSocial(cur);
+            broadcastChatMessage(reply, cur);
+          }, 550).unref();
+        }
+      }
+
+      sendJson(res, 201, { ok: true, message: msg });
+      return;
+    }
+
+    // ========== PI NETWORK PLATFORM API v2 ==========
     if (req.method === 'POST' && pathname === '/api/pi/verify-user') {
       const body = await readJsonBody(req);
       if (!body.accessToken || typeof body.accessToken !== 'string') {
@@ -233,7 +899,6 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      // Consulta pagamento na Pi Platform API para validar valor e metadata
       const paymentRes = await piRequest(`/v2/payments/${encodeURIComponent(paymentId)}`, {
         method: 'GET',
         headers: { Authorization: `Key ${PI_API_KEY}` }
@@ -253,7 +918,6 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      // Aprova pagamento nos servidores da Pi Network
       const approveRes = await piRequest(`/v2/payments/${encodeURIComponent(paymentId)}/approve`, {
         method: 'POST',
         headers: { Authorization: `Key ${PI_API_KEY}` }
@@ -286,7 +950,6 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      // Idempotência: se já concluído antes, retorna sucesso sem duplicar
       const store = readOrders();
       const existing = store.orders[paymentId];
       if (existing && existing.status === 'completed') {
@@ -363,9 +1026,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-ensureOrdersStore();
+ensureStores();
 server.listen(PORT, () => {
-  console.log(`Guerra de Clãs (Pi Backend) rodando em http://localhost:${PORT}`);
+  console.log(`Guerra de Clãs (Pi + Social Backend) rodando em http://localhost:${PORT}`);
   console.log(`PI_API_KEY configurada: ${Boolean(PI_API_KEY)}`);
   console.log(`PI_VALIDATION_KEY configurada: ${Boolean(PI_VALIDATION_KEY)}`);
 });

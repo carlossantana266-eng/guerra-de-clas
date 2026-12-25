@@ -6,13 +6,16 @@ Guia passo a passo para testar na **Testnet (Sandbox)** e lançar na **Mainnet**
 
 - **Frontend (site / Pi App)**: `web/`
   - Carrega o SDK oficial: `https://sdk.minepi.com/pi-sdk.js`
+  - Multi-idioma (`PT` / `EN` / `ES`): `web/i18n.js`
   - Configuração central: `web/pi-config.js`
   - Integração completa de login, pagamentos pendentes e compras: `web/pi-bridge.js`
+  - Login, Amigos e Chat ao Vivo (`SSE` + fallback local): `web/social.js`
   - Chave de domínio: `web/validation-key.txt`
 - **Backend seguro (Node.js 22, zero dependências)**: `server/server.js`
   - Valida `accessToken` em `GET https://api.minepi.com/v2/me`
   - Valida valor e produto antes de aprovar (`POST /v2/payments/{id}/approve`)
   - Conclui transação com idempotência (`POST /v2/payments/{id}/complete`)
+  - Fornece contas (`/api/auth/*`), amigos (`/api/friends/*`) e Chat ao Vivo via Server-Sent Events (`/api/chat/stream`, `/api/chat/send`, `/api/chat/history`)
   - Serve `web/` e `/validation-key.txt` automaticamente
 
 > **Segurança:** nunca coloque sua `PI_API_KEY` em arquivos do frontend (`web/`). Configure-a somente como variável de ambiente no servidor.

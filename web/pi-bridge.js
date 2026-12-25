@@ -120,6 +120,7 @@
         try { return global.self !== global.top; } catch { return true; }
       })();
       this.backendChecked = false;
+      this._probePromise = null;
       this.backendReachable = Boolean(this.backendUrl);
       this.backendPiReady = Boolean(this.backendUrl);
       this.user = null;
@@ -154,51 +155,56 @@
       }
     }
 
-    async probeBackend() {
-      if (this.backendChecked) return this.backendReachable;
-      const host = (global.location && global.location.hostname) || '';
-      const isHttp = global.location.protocol === 'http:' || global.location.protocol === 'https:';
-      if (!isHttp) {
-        this.backendChecked = true;
-        this.backendReachable = false;
-        return false;
-      }
-      if (!this.backendUrl && host.endsWith('.github.io')) {
-        this.backendChecked = true;
-        this.backendReachable = false;
-        this.backendPiReady = false;
-        return false;
-      }
-      try {
-        const res = await fetch(this._apiUrl('/health'), { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json().catch(() => null);
-          if (data && data.service === 'guerra-de-clas-pi-backend') {
-            this.backendReachable = true;
-            this.backendPiReady = Boolean(data.piApiConfigured);
-            this.backendChecked = true;
-            return true;
-          }
+    probeBackend() {
+      if (this.backendChecked) return Promise.resolve(this.backendReachable);
+      if (this._probePromise) return this._probePromise;
+      this._probePromise = (async () => {
+        const host = (global.location && global.location.hostname) || '';
+        const isHttp = global.location.protocol === 'http:' || global.location.protocol === 'https:';
+        if (!isHttp) {
+          this.backendChecked = true;
+          this.backendReachable = false;
+          return false;
         }
-      } catch {
-        // Static host without backend
-      }
-      this.backendChecked = true;
-      this.backendReachable = Boolean(this.backendUrl);
-      return this.backendReachable;
+        if (!this.backendUrl && host.endsWith('.github.io')) {
+          this.backendChecked = true;
+          this.backendReachable = false;
+          this.backendPiReady = false;
+          return false;
+        }
+        try {
+          const res = await fetch(this._apiUrl('/health'), { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json().catch(() => null);
+            if (data && data.service === 'guerra-de-clas-pi-backend') {
+              this.backendReachable = true;
+              this.backendPiReady = Boolean(data.piApiConfigured);
+              this.backendChecked = true;
+              return true;
+            }
+          }
+        } catch {
+          // Static host without backend
+        }
+        this.backendChecked = true;
+        this.backendReachable = Boolean(this.backendUrl);
+        return this.backendReachable;
+      })();
+      return this._probePromise;
     }
 
-    getModeLabel() {
+    getModeLabel(i18n) {
+      const tr = (k, fb) => (i18n && typeof i18n.t === 'function' ? i18n.t(k) : fb);
       if (this.sdkAvailable && this.isPiContext() && this.hasBackend()) {
-        return this.sandbox ? 'Pi Sandbox (Testnet)' : 'Pi Network (Mainnet)';
+        return this.sandbox ? tr('modeLiveTestnet', 'Pi Sandbox (Testnet)') : tr('modeLiveMainnet', 'Pi Network (Mainnet)');
       }
       if (this.sdkAvailable && this.isPiContext() && !this.hasBackend()) {
-        return 'Pi Browser (sem backend)';
+        return tr('modePiNoBackend', 'Pi Browser (sem backend)');
       }
       if (this.hasBackend()) {
-        return 'Modo Demo (use Pi Browser p/ π)';
+        return tr('modeServerDemo', 'Modo Demo (use Pi Browser p/ π)');
       }
-      return 'Modo Demonstração (estático)';
+      return tr('modeStaticDemo', 'Modo Demonstração');
     }
 
     hasBackend() {

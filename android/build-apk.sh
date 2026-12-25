@@ -21,7 +21,7 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/compiled" "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$DIST_DIR"
 rm -rf "$SRC_DIR/assets"
 mkdir -p "$SRC_DIR/assets/icons"
-cp "$WEB_DIR/index.html" "$WEB_DIR/styles.css" "$WEB_DIR/pi-config.js" "$WEB_DIR/pi-bridge.js" "$WEB_DIR/audio.js" "$WEB_DIR/game.js" "$SRC_DIR/assets/"
+cp "$WEB_DIR/index.html" "$WEB_DIR/styles.css" "$WEB_DIR/i18n.js" "$WEB_DIR/pi-config.js" "$WEB_DIR/pi-bridge.js" "$WEB_DIR/social.js" "$WEB_DIR/audio.js" "$WEB_DIR/game.js" "$SRC_DIR/assets/"
 cp "$WEB_DIR/icons/favicon-64.png" "$WEB_DIR/icons/icon-192.png" "$WEB_DIR/icons/apple-touch-icon.png" "$SRC_DIR/assets/icons/"
 # Remove service worker registration & external CDN Pi SDK inside APK offline assets
 python3 - "$SRC_DIR/assets/index.html" <<'PY'

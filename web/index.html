@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e3a2a" />
-  <meta name="description" content="Guerra de Clãs — Jogo de estratégia medieval em tempo real. Lidere seu clã, invoque tropas, destrua torres inimigas e conquiste o vale!" />
+  <meta name="description" content="Guerra de Clãs — Jogo de estratégia medieval em tempo real. Lidere seu clã, invoque tropas, converse ao vivo e conquiste o vale!" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Guerra de Clãs" />
@@ -12,31 +12,35 @@
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- ========== TELA INICIAL / MAPA DE CLÃS ========== -->
-    <main id="screen-home" class="screen screen-home" aria-label="Menu principal de Guerra de Clãs">
+    <main id="screen-home" class="screen screen-home" aria-label="Menu principal">
       <header class="home-topbar">
-        <button id="btn-open-clan" class="clan-chip" type="button" aria-label="Personalizar meu clã">
+        <button id="btn-open-clan" class="clan-chip" type="button" aria-label="Meu Clã">
           <span id="home-clan-emblem" class="clan-emblem-sm" aria-hidden="true">🛡️</span>
           <span class="clan-chip-text">
             <strong id="home-clan-name">Clã Escudo Azul</strong>
-            <span class="clan-chip-sub">Toque para editar</span>
+            <span id="home-clan-sub" class="clan-chip-sub">Toque para editar</span>
           </span>
         </button>
 
-        <div class="resource-strip" aria-label="Recursos do jogador">
-          <div class="res-pill res-gold" title="Ouro">
+        <div class="resource-strip">
+          <button id="btn-lang-home" class="lang-pill" type="button" aria-label="Mudar idioma">
+            <span aria-hidden="true">🌐</span>
+            <span id="lang-pill-code">PT</span>
+          </button>
+          <div id="res-gold-pill" class="res-pill res-gold" title="Ouro">
             <svg class="res-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f5c542" stroke="#8c5a0a" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#c98b18" stroke-width="1.5"/><path d="M12 8v8M9.5 10.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.5-2.5.7-2.5 1.7 1 1.7 2.5 1.7 2.5-.7 2.5-1.7" fill="none" stroke="#8c5a0a" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span id="home-gold" class="tabular">150</span>
           </div>
-          <div class="res-pill res-crowns" title="Coroas conquistadas">
+          <div id="res-crowns-pill" class="res-pill res-crowns" title="Coroas conquistadas">
             <svg class="res-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18L5 7l4.5 4.5L12 5l2.5 6.5L19 7l2 11H3z" fill="#f5c542" stroke="#8c5a0a" stroke-width="1.8" stroke-linejoin="round"/></svg>
             <span id="home-crowns" class="tabular">0</span>
           </div>
-          <button id="btn-sound-home" class="icon-btn" type="button" aria-label="Alternar som" title="Alternar som">
+          <button id="btn-sound-home" class="icon-btn icon-btn-sm" type="button" aria-label="Alternar som">
             <span id="sound-icon-home" aria-hidden="true">🔊</span>
           </button>
         </div>
@@ -44,10 +48,10 @@
 
       <section class="home-hero">
         <div class="brand-lockup">
-          <img class="brand-icon" src="./icons/icon-192.png" alt="Brasão de Guerra de Clãs" width="96" height="96" />
+          <img class="brand-icon" src="./icons/icon-192.png" alt="Guerra de Clãs" width="88" height="88" />
           <div class="brand-titles">
-            <h1 class="game-title">Guerra de Clãs</h1>
-            <p class="game-subtitle">Conquiste pontes, derrube fortalezas e domine o vale.</p>
+            <h1 id="home-game-title" class="game-title">Guerra de Clãs</h1>
+            <p id="home-game-subtitle" class="game-subtitle">Conquiste pontes, derrube fortalezas e domine o vale.</p>
           </div>
         </div>
 
@@ -56,35 +60,52 @@
             <h2 id="rivals-heading" class="section-heading">Escolha o Clã Rival</h2>
             <span class="campaign-progress tabular" id="campaign-progress">0 / 9 Coroas</span>
           </div>
-          <div id="rival-list" class="rival-grid" role="radiogroup" aria-label="Clãs rivais"></div>
+          <div id="rival-list" class="rival-grid" role="radiogroup" aria-labelledby="rivals-heading"></div>
         </div>
 
         <div class="home-actions">
           <button id="btn-start-battle" class="btn-primary btn-battle" type="button">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20l5-5M15 9l5-5M14 4h6v6M4 14l6 6M20 20l-5-5M9 9L4 4M10 4H4v6M20 14l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Batalhar</span>
+            <span id="lbl-battle-btn">Batalhar</span>
           </button>
 
-          <div class="home-pi-bar">
-            <button id="btn-pi-auth" class="pi-auth-btn" type="button" aria-label="Entrar com Pi Network">
-              <span class="pi-symbol" aria-hidden="true">π</span>
-              <span id="pi-auth-label">Entrar com Pi Network</span>
+          <div class="home-account-row">
+            <button id="btn-open-auth" class="account-pill-btn" type="button">
+              <span aria-hidden="true">👤</span>
+              <span id="auth-btn-label">Fazer Login</span>
             </button>
-            <span id="pi-mode-pill" class="pi-mode-pill">Demo</span>
+            <button id="btn-pi-auth" class="pi-auth-btn" type="button">
+              <span class="pi-symbol" aria-hidden="true">π</span>
+              <span id="pi-auth-label">Pi Network</span>
+              <span id="pi-mode-pill" class="pi-mode-pill">Demo</span>
+            </button>
           </div>
 
           <div class="home-secondary-row home-secondary-3">
             <button id="btn-open-deck" class="btn-secondary" type="button">
               <span aria-hidden="true">🃏</span>
-              <span>Cartas</span>
+              <span id="lbl-cards-btn">Cartas</span>
             </button>
             <button id="btn-open-shop" class="btn-secondary btn-shop" type="button">
               <span aria-hidden="true">🛒</span>
-              <span>Loja π</span>
+              <span id="lbl-shop-btn">Loja π</span>
+            </button>
+            <button id="btn-open-chat" class="btn-secondary btn-has-badge" type="button">
+              <span aria-hidden="true">💬</span>
+              <span id="lbl-chat-btn">Chat</span>
+              <span id="chat-unread-badge" class="nav-badge hidden tabular">0</span>
+            </button>
+          </div>
+
+          <div class="home-secondary-row">
+            <button id="btn-open-friends" class="btn-secondary btn-has-badge" type="button">
+              <span aria-hidden="true">👥</span>
+              <span id="lbl-friends-btn">Amigos</span>
+              <span id="friends-badge" class="nav-badge hidden tabular">0</span>
             </button>
             <button id="btn-open-help" class="btn-secondary" type="button">
               <span aria-hidden="true">📜</span>
-              <span>Ajuda</span>
+              <span id="lbl-help-btn">Ajuda</span>
             </button>
           </div>
         </div>
@@ -92,14 +113,14 @@
     </main>
 
     <!-- ========== TELA DE BATALHA ========== -->
-    <section id="screen-battle" class="screen screen-battle hidden" aria-label="Campo de batalha">
+    <section id="screen-battle" class="screen screen-battle hidden" aria-label="Arena">
       <div class="battle-stage">
         <header class="battle-hud-top">
           <div class="hud-clan hud-enemy">
             <span id="hud-enemy-emblem" class="hud-emblem" aria-hidden="true">🐺</span>
             <div class="hud-clan-meta">
               <strong id="hud-enemy-name">Lobo de Ferro</strong>
-              <span class="hud-crowns" id="hud-enemy-crowns" aria-label="Coroas inimigas">0</span>
+              <span class="hud-crowns" id="hud-enemy-crowns">0</span>
             </div>
           </div>
 
@@ -109,27 +130,27 @@
           </div>
 
           <div class="hud-controls">
-            <button id="btn-sound-battle" class="icon-btn icon-btn-sm" type="button" aria-label="Alternar som" title="Som (M)">
+            <button id="btn-sound-battle" class="icon-btn icon-btn-sm" type="button" aria-label="Alternar som">
               <span id="sound-icon-battle" aria-hidden="true">🔊</span>
             </button>
-            <button id="btn-pause" class="icon-btn icon-btn-sm" type="button" aria-label="Pausar jogo" title="Pausar (P)">
+            <button id="btn-pause" class="icon-btn icon-btn-sm" type="button" aria-label="Pausar jogo">
               <span aria-hidden="true">⏸</span>
             </button>
           </div>
         </header>
 
         <div class="canvas-wrap" id="canvas-wrap">
-          <canvas id="game-canvas" aria-label="Arena de batalha de Guerra de Clãs"></canvas>
+          <canvas id="game-canvas" aria-label="Campo de batalha"></canvas>
           <div id="arena-banner" class="arena-banner hidden" role="status" aria-live="assertive"></div>
-          <div id="deploy-hint" class="deploy-hint hidden" role="status">Toque na área azul ou solte a carta na arena</div>
+          <div id="deploy-hint" class="deploy-hint hidden" role="status"></div>
         </div>
 
-        <footer class="battle-hud-bottom" aria-label="Energia e baralho de cartas">
+        <footer class="battle-hud-bottom">
           <div class="elixir-bar-wrap">
             <div class="elixir-drop" aria-hidden="true">
               <span id="elixir-value" class="tabular">5</span>
             </div>
-            <div class="elixir-track" role="progressbar" aria-label="Energia do clã" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" id="elixir-progress">
+            <div class="elixir-track" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" id="elixir-progress">
               <div id="elixir-fill" class="elixir-fill" style="width: 50%"></div>
               <div class="elixir-ticks" aria-hidden="true">
                 <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
@@ -139,11 +160,11 @@
           </div>
 
           <div class="hand-row">
-            <div class="next-card-box" title="Próxima carta">
-              <span class="next-label">Próx.</span>
+            <div class="next-card-box">
+              <span id="lbl-next-card" class="next-label">Próx.</span>
               <div id="next-card-preview" class="next-card-slot"></div>
             </div>
-            <div id="card-hand" class="card-hand" role="group" aria-label="Cartas disponíveis"></div>
+            <div id="card-hand" class="card-hand" role="group"></div>
           </div>
         </footer>
       </div>
@@ -158,16 +179,16 @@
     <div class="dialog-panel">
       <header class="dialog-header">
         <h1 id="dialog-deck-title">Cartas &amp; Melhorias</h1>
-        <div class="dialog-gold tabular" title="Seu ouro">
+        <div class="dialog-gold tabular">
           <span aria-hidden="true">🪙</span>
           <span id="deck-gold">150</span>
         </div>
         <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-deck" aria-label="Fechar">✕</button>
       </header>
-      <p class="dialog-intro">Melhore suas tropas e feitiços com o ouro das batalhas. Cada nível aumenta Vida e Dano em +12%.</p>
+      <p id="deck-intro" class="dialog-intro"></p>
       <div id="deck-grid" class="deck-grid"></div>
       <footer class="dialog-footer">
-        <button class="btn-primary" type="button" data-close-dialog="dialog-deck">Concluir</button>
+        <button id="btn-deck-done" class="btn-primary" type="button" data-close-dialog="dialog-deck">Concluir</button>
       </footer>
     </div>
   </dialog>
@@ -180,19 +201,187 @@
         <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-clan" aria-label="Fechar">✕</button>
       </header>
       <form id="clan-form" class="clan-form" method="dialog">
-        <label class="field-label" for="clan-name-input">Nome do Clã</label>
+        <label id="lbl-clan-name" class="field-label" for="clan-name-input">Nome do Clã</label>
         <input id="clan-name-input" class="text-input" type="text" maxlength="20" required autocomplete="off" />
 
         <fieldset class="emblem-fieldset">
-          <legend class="field-label">Emblema</legend>
+          <legend id="lbl-emblem-legend" class="field-label">Emblema</legend>
           <div id="emblem-picker" class="emblem-picker"></div>
         </fieldset>
 
         <footer class="dialog-footer">
-          <button class="btn-secondary" type="button" data-close-dialog="dialog-clan">Cancelar</button>
+          <button id="btn-clan-cancel" class="btn-secondary" type="button" data-close-dialog="dialog-clan">Cancelar</button>
           <button id="btn-save-clan" class="btn-primary" type="submit" value="save">Salvar Clã</button>
         </footer>
       </form>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: CONTA & LOGIN ========== -->
+  <dialog id="dialog-auth" closedby="any" data-light-dismiss aria-labelledby="dialog-auth-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-auth-title">Conta &amp; Login</h1>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-auth" aria-label="Fechar">✕</button>
+      </header>
+
+      <div id="auth-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <!-- Perfil conectado -->
+      <div id="auth-profile-view" class="auth-profile-view hidden">
+        <div class="auth-user-card">
+          <span id="auth-profile-emblem" class="clan-emblem-sm" aria-hidden="true">🛡️</span>
+          <div class="auth-user-meta">
+            <strong id="auth-profile-name">@Usuario</strong>
+            <span id="auth-profile-mode">Conta no Servidor</span>
+          </div>
+        </div>
+        <div class="friend-code-box">
+          <span id="lbl-auth-code">Seu código de amigo:</span>
+          <strong id="auth-friend-code" class="tabular">#GDC-0000</strong>
+          <button id="btn-copy-auth-code" class="btn-pi-sm" type="button">Copiar</button>
+        </div>
+        <button id="btn-auth-logout" class="btn-secondary btn-danger-soft" type="button">Sair da Conta</button>
+      </div>
+
+      <!-- Formulários de Login / Cadastro / Pi -->
+      <div id="auth-guest-view">
+        <div class="tablist" role="tablist" aria-label="Opções de login">
+          <button type="button" role="tab" id="tab-signin" aria-selected="true" data-auth-tab="signin">Entrar</button>
+          <button type="button" role="tab" id="tab-signup" aria-selected="false" data-auth-tab="signup">Criar Conta</button>
+          <button type="button" role="tab" id="tab-pi" aria-selected="false" data-auth-tab="pi">Pi Network</button>
+        </div>
+
+        <div id="panel-signin" role="tabpanel" aria-labelledby="tab-signin">
+          <form id="form-signin" class="auth-form">
+            <label id="lbl-login-user" class="field-label" for="login-username">Nome de usuário</label>
+            <input id="login-username" name="username" class="text-input" type="text" autocomplete="username" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="next" required minlength="3" maxlength="20" />
+
+            <label id="lbl-login-pass" class="field-label" for="login-password">Senha</label>
+            <div class="password-wrap">
+              <input id="login-password" name="password" class="text-input" type="password" autocomplete="current-password" enterkeyhint="done" required minlength="6" maxlength="128" />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="login-password">Mostrar</button>
+            </div>
+
+            <button id="btn-signin-submit" class="btn-primary" type="submit">Entrar na Conta</button>
+          </form>
+        </div>
+
+        <div id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" hidden>
+          <form id="form-signup" class="auth-form">
+            <label id="lbl-signup-user" class="field-label" for="signup-username">Nome de usuário</label>
+            <input id="signup-username" name="username" class="text-input" type="text" autocomplete="username" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="next" required minlength="3" maxlength="20" />
+
+            <label id="lbl-signup-pass" class="field-label" for="signup-password">Senha</label>
+            <div class="password-wrap">
+              <input id="signup-password" name="password" class="text-input" type="password" autocomplete="new-password" enterkeyhint="done" required minlength="6" maxlength="128" />
+              <button type="button" class="btn-toggle-pass" data-toggle-pass="signup-password">Mostrar</button>
+            </div>
+
+            <button id="btn-signup-submit" class="btn-primary" type="submit">Criar Conta Agora</button>
+          </form>
+        </div>
+
+        <div id="panel-pi" role="tabpanel" aria-labelledby="tab-pi" hidden>
+          <div class="auth-pi-box">
+            <p id="lbl-auth-pi-desc" class="dialog-intro"></p>
+            <button id="btn-auth-pi-connect" class="btn-primary" type="button">
+              <span class="pi-symbol" aria-hidden="true">π</span>
+              <span id="lbl-auth-pi-btn">Entrar com Pi Network</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Seletor de Idioma -->
+      <div class="lang-box">
+        <span id="lbl-auth-lang" class="field-label">Idioma do Jogo</span>
+        <div id="auth-lang-buttons" class="lang-buttons"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: CHAT AO VIVO ========== -->
+  <dialog id="dialog-chat" closedby="any" data-light-dismiss aria-labelledby="dialog-chat-title">
+    <div class="dialog-panel dialog-panel-chat">
+      <header class="dialog-header">
+        <h1 id="dialog-chat-title">Chat ao Vivo</h1>
+        <span id="chat-status-pill" class="chat-status-pill">● Chat Local</span>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-chat" aria-label="Fechar">✕</button>
+      </header>
+
+      <div class="tablist" role="tablist" aria-label="Canais do chat">
+        <button type="button" role="tab" id="chat-tab-global" aria-selected="true" data-chat-tab="global">Global</button>
+        <button type="button" role="tab" id="chat-tab-clan" aria-selected="false" data-chat-tab="clan">Clã</button>
+        <button type="button" role="tab" id="chat-tab-dm" aria-selected="false" data-chat-tab="dm">Amigos</button>
+      </div>
+
+      <div id="chat-dm-bar" class="chat-dm-bar hidden">
+        <span id="lbl-chat-select-friend"></span>
+        <div id="chat-dm-friends" class="chat-dm-friends"></div>
+      </div>
+
+      <div id="chat-feed" class="chat-feed" role="log" aria-live="polite"></div>
+
+      <div class="chat-reactions" aria-label="Reações rápidas">
+        <button type="button" class="react-chip" data-emote="⚔️">⚔️</button>
+        <button type="button" class="react-chip" data-emote="🛡️">🛡️</button>
+        <button type="button" class="react-chip" data-emote="👑">👑</button>
+        <button type="button" class="react-chip" data-emote="🔥">🔥</button>
+        <button type="button" class="react-chip" data-emote="👏">👏</button>
+      </div>
+
+      <div id="chat-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" class="text-input" type="text" maxlength="240" autocomplete="off" enterkeyhint="send" required />
+        <button id="btn-chat-send" class="btn-primary btn-chat-send" type="submit">Enviar</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: AMIGOS & DUELOS ========== -->
+  <dialog id="dialog-friends" closedby="any" data-light-dismiss aria-labelledby="dialog-friends-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-friends-title">Amigos &amp; Duelos</h1>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-friends" aria-label="Fechar">✕</button>
+      </header>
+
+      <div class="friend-code-box">
+        <span id="lbl-friends-code">Seu código de amigo:</span>
+        <strong id="friends-my-code" class="tabular">#GDC-0000</strong>
+        <button id="btn-copy-friend-code" class="btn-pi-sm" type="button">Copiar</button>
+      </div>
+
+      <form id="friends-search-form" class="friends-search-form">
+        <label id="lbl-friends-search" class="field-label" for="friends-search-input">Adicionar por @nome ou código</label>
+        <div class="friends-search-row">
+          <input id="friends-search-input" class="text-input" type="text" maxlength="24" spellcheck="false" autocapitalize="off" enterkeyhint="search" required />
+          <button id="btn-friends-add" class="btn-primary btn-add-friend" type="submit">Adicionar</button>
+        </div>
+      </form>
+
+      <div id="friends-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <div id="friends-requests-section" class="friends-section hidden">
+        <h2 id="lbl-friends-requests" class="friends-subhead"></h2>
+        <div id="friends-requests-list" class="friends-list"></div>
+      </div>
+
+      <div class="friends-section">
+        <h2 id="lbl-friends-list" class="friends-subhead"></h2>
+        <div id="friends-list" class="friends-list"></div>
+      </div>
+
+      <div class="friends-section">
+        <h2 id="lbl-friends-suggested" class="friends-subhead"></h2>
+        <div id="friends-suggested-list" class="friends-list"></div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button id="btn-friends-close" class="btn-primary" type="button" data-close-dialog="dialog-friends">Fechar</button>
+      </footer>
     </div>
   </dialog>
 
@@ -207,34 +396,34 @@
         <div class="help-item">
           <span class="help-badge" aria-hidden="true">⚔️</span>
           <div>
-            <strong>Objetivo</strong>
-            <p>Derrube as Torres de Arqueiros e a Fortaleza Real do clã inimigo antes do tempo acabar. Destruir a Fortaleza dá Vitória Total (3 Coroas) na hora!</p>
+            <strong id="help-obj-title">Objetivo</strong>
+            <p id="help-obj-body"></p>
           </div>
         </div>
         <div class="help-item">
           <span class="help-badge" aria-hidden="true">💧</span>
           <div>
-            <strong>Energia &amp; Energia 2×</strong>
-            <p>Sua energia recarrega continuamente até 10. No último minuto e na Morte Súbita a recarga dobra para batalhas épicas!</p>
+            <strong id="help-energy-title">Energia &amp; Energia 2×</strong>
+            <p id="help-energy-body"></p>
           </div>
         </div>
         <div class="help-item">
           <span class="help-badge" aria-hidden="true">👆</span>
           <div>
-            <strong>Controles</strong>
-            <p>Arraste uma carta para o campo ou toque na carta e depois na arena. No computador, você também pode usar as teclas <kbd>1</kbd>–<kbd>4</kbd>, <kbd>P</kbd> (pausa) e <kbd>M</kbd> (som).</p>
+            <strong id="help-controls-title">Controles</strong>
+            <p id="help-controls-body"></p>
           </div>
         </div>
         <div class="help-item">
           <span class="help-badge" aria-hidden="true">🔥</span>
           <div>
-            <strong>Tropas vs. Feitiços</strong>
-            <p>Tropas entram no seu lado do vale. Feitiços como Bola de Fogo e Saraivada podem ser lançados em qualquer lugar da arena!</p>
+            <strong id="help-spells-title">Tropas vs. Feitiços</strong>
+            <p id="help-spells-body"></p>
           </div>
         </div>
       </div>
       <footer class="dialog-footer">
-        <button class="btn-primary" type="button" data-close-dialog="dialog-help">Entendi!</button>
+        <button id="btn-help-ok" class="btn-primary" type="button" data-close-dialog="dialog-help">Entendi!</button>
       </footer>
     </div>
   </dialog>
@@ -256,9 +445,9 @@
   <!-- ========== DIÁLOGO: RESULTADO ========== -->
   <dialog id="dialog-result" aria-labelledby="dialog-result-title">
     <div class="dialog-panel dialog-panel-xs result-panel">
-      <div id="result-crowns" class="result-crowns" aria-label="Coroas conquistadas"></div>
+      <div id="result-crowns" class="result-crowns"></div>
       <h1 id="dialog-result-title" class="result-title">Vitória!</h1>
-      <p id="result-subtitle" class="result-subtitle">Você derrotou o Clã Lobo de Ferro!</p>
+      <p id="result-subtitle" class="result-subtitle"></p>
       <div id="result-rewards" class="result-rewards"></div>
       <div class="pause-actions">
         <button id="btn-result-next" class="btn-primary" type="button">Jogar Novamente</button>
@@ -272,7 +461,7 @@
     <div class="dialog-panel">
       <header class="dialog-header">
         <h1 id="dialog-shop-title">Loja do Clã</h1>
-        <div class="dialog-gold tabular" title="Seu ouro">
+        <div class="dialog-gold tabular">
           <span aria-hidden="true">🪙</span>
           <span id="shop-gold">150</span>
         </div>
@@ -296,24 +485,28 @@
       <div id="shop-grid" class="shop-grid"></div>
 
       <details class="shop-history-box">
-        <summary>Histórico de compras (<span id="shop-history-count">0</span>)</summary>
+        <summary id="shop-history-summary">Histórico de compras (<span id="shop-history-count">0</span>)</summary>
         <div id="shop-history-list" class="shop-history-list"></div>
       </details>
 
       <footer class="dialog-footer">
-        <button class="btn-primary" type="button" data-close-dialog="dialog-shop">Fechar</button>
+        <button id="btn-shop-close" class="btn-primary" type="button" data-close-dialog="dialog-shop">Fechar</button>
       </footer>
     </div>
   </dialog>
 
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script src="./pi-config.js"></script>
-  <script src="./pi-bridge.js"></script>
-  <script src="./audio.js"></script>
-  <script src="./game.js"></script>
+  <script src="./i18n.js?v=5"></script>
+  <script src="./pi-config.js?v=5"></script>
+  <script src="./pi-bridge.js?v=5"></script>
+  <script src="./social.js?v=5"></script>
+  <script src="./audio.js?v=5"></script>
+  <script src="./game.js?v=5"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => { if (reg && reg.update) reg.update(); })
+        .catch(() => {});
     }
   </script>
 </body>
