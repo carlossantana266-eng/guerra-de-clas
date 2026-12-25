@@ -1,0 +1,18 @@
+# Segredos e variáveis de ambiente
+.env
+.env.*
+!.env.example
+!server/.env.example
+
+# Chaves de assinatura Android e artefatos temporários de build
+*.jks
+*.keystore
+*.idsig
+android/build/
+android/app/src/main/assets/
+
+# Dados de execução e arquivos temporários
+server/data/
+node_modules/
+web/icons/emblem-128.b64
+.DS_Store

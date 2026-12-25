@@ -1,0 +1,49 @@
+# Guerra de Clãs — APK, Site & Pi Network
+
+Jogo de estratégia medieval em tempo real com **Loja integrada à Pi Network (`π`)**, disponível como **APK Android assinado**, **site PWA** e **backend Node.js oficial** para pagamentos Pi v2.
+
+## Arquivos entregues
+
+- **APK Android assinado (538 KB, Android 7.0+ / API 24–35)**: `dist/GuerraDeClas.apk`
+- **Site PWA completo (pronto para hospedagem + Pi Browser)**: `web/` (`index.html`, `styles.css`, `pi-config.js`, `pi-bridge.js`, `audio.js`, `game.js`, `manifest.webmanifest`, `sw.js`, `validation-key.txt`, `icons/`)
+- **Site em arquivo único portátil (187 KB)**: `dist/guerra-de-clas-site.html` (abre direto no navegador sem servidor)
+- **Backend oficial Pi Network v2 (Node.js 22, zero dependências)**: `server/server.js`, `server/package.json`, `server/.env.example`
+- **Guia completo de lançamento na Pi Network**: `PI_NETWORK_DEPLOY.md`
+
+## Recursos do jogo
+
+- **Batalhas em tempo real** em uma arena medieval com rio animado, duas pontes de madeira/pedra, 2 Torres de Arqueiros e 1 Fortaleza Real por clã.
+- **8 cartas jogáveis e melhoráveis (Nível 1 a 5)**: Guerreiro, Arqueiras, Cavaleiro (investida 2×), Mago (dano em área), Gigante (foca torres), Bárbaros, Bola de Fogo e Saraivada.
+- **Loja do Clã integrada à Pi Network (`Loja π`)**:
+  - **Punhado de Ouro** (`0.5 π` → +500 Ouro)
+  - **Baú do Tesouro** (`1.2 π` → +1.500 Ouro)
+  - **Cofre Real** (`2.9 π` → +4.000 Ouro)
+  - **Baú de Guerra** (`1.8 π` ou `260 Ouro` → +1 nível em carta aleatória + 300 Ouro)
+  - **Pacote Fundador** (`3.5 π`, único → +2.000 Ouro, emblema `⚡` e **+25% Ouro/batalha**)
+  - **Passe do Clã VIP** (`5.0 π`, único → +3.000 Ouro, emblema `💎`, moldura dourada VIP e **+50% Ouro/batalha**)
+  - Histórico de compras, recuperação automática de pagamentos pendentes e modo demonstração automático fora do Pi Browser (e no APK offline).
+- **Energia 2× e Morte Súbita** nos momentos finais da partida.
+- **Campanha contra 3 clãs rivais**: Lobo de Ferro (Fácil), Serpente Verde (Médio) e Dragão Dourado (Difícil), com recompensas em Ouro e Coroas.
+- **Meu Clã**: personalize nome e emblema (incluindo emblemas exclusivos da Loja), salvos automaticamente no aparelho (`localStorage`).
+- **Efeitos sonoros procedurais offline** (Web Audio API).
+
+## Como instalar o APK no Android
+
+1. Transfira `dist/GuerraDeClas.apk` para o celular Android.
+2. Toque no arquivo para instalar (se solicitado, permita instalar apps de fontes desconhecidas).
+3. Abra **Guerra de Clãs** na tela inicial!
+
+## Como recompilar o APK
+
+Dentro da pasta `android/`, execute:
+
+```bash
+./build-apk.sh
+```
+
+O script copia os arquivos atualizados de `web/` (incluindo `pi-config.js` e `pi-bridge.js`, removendo apenas o script externo do CDN para funcionar 100% offline), compila com `aapt2`, gera o DEX com `d8`, alinha com `zipalign` e assina o APK em `dist/GuerraDeClas.apk`.
+
+## Como publicar o site e lançar na Pi Network
+
+- **Site estático simples:** suba `web/` em qualquer hospedagem estática (GitHub Pages, Netlify, Cloudflare Pages, Vercel) ou abra `dist/guerra-de-clas-site.html`.
+- **Com pagamentos reais em Pi (`π`) no Pi Browser:** siga o passo a passo em `PI_NETWORK_DEPLOY.md` (sobe `server/server.js` + `web/` em HTTPS, configura `PI_API_KEY` e `PI_VALIDATION_KEY`, testa em Sandbox/Testnet e lança na Mainnet).

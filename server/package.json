@@ -1,0 +1,12 @@
+{
+  "name": "guerra-de-clas-pi-backend",
+  "version": "1.0.0",
+  "description": "Backend Node.js para pagamentos e autenticação Pi Network v2 do jogo Guerra de Clãs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

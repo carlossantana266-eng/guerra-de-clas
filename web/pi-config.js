@@ -1,0 +1,21 @@
+// Guerra de Clãs — Configuração da integração com a Pi Network
+// Ajuste estes valores antes de publicar no Pi Developer Portal (pi://develop.pi).
+window.PI_CONFIG = {
+  // Versão oficial do SDK da Pi Network
+  sdkVersion: '2.0',
+
+  // true = Testnet/Sandbox (para testes no Pi Developer Portal)
+  // false = Mainnet (produção no Pi Browser)
+  // Você também pode forçar pela URL com ?sandbox=true ou ?sandbox=false
+  sandbox: true,
+
+  // URL base do backend que possui a PI_API_KEY em variável de ambiente.
+  // Ex.: '' (mesma origem quando hospedado junto com server/server.js)
+  // ou 'https://api-guerra-de-clas.seudominio.com'
+  backendUrl: '',
+
+  // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
+  // ou sem backend configurado (útil para testes locais e no APK offline).
+  // Em produção na Mainnet, mude para false.
+  allowDemoFallback: true
+};
