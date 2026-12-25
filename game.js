@@ -390,11 +390,24 @@
       this.social = typeof window.SocialManager === 'function' ? new window.SocialManager(this.pi, this.i18n) : null;
       this._shopBusy = false;
       this._activeAuthTab = 'signin';
+      this._socialProvider = null;
       this._friendlyOpponent = null;
 
       if (this.pi && typeof this.pi.probeBackend === 'function') {
-        this.pi.probeBackend().then(() => {
+        this.pi.probeBackend().then(async () => {
           if (this.social) {
+            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+            try {
+              const oauthRes = await this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns);
+              if (oauthRes && oauthRes.ok) {
+                this._renderHome();
+                if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+              }
+            } catch (err) {
+              if (this.dlgAuth) {
+                this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+              }
+            }
             this.social.connectStream(this.save.clanName);
             this.social.refreshFriends();
           }
@@ -496,6 +509,7 @@
 
       document.getElementById('btn-open-auth').addEventListener('click', () => {
         this.sound.playSelect();
+        this._socialProvider = null;
         this._clearAuthFeedback();
         this._renderAuthDialog();
         this.dlgAuth.showModal();
@@ -634,9 +648,52 @@
           this.pi.user = null;
           this.pi.accessToken = null;
         }
+        this._socialProvider = null;
         this._clearAuthFeedback();
         this._renderAuthDialog();
         this._renderHome();
+      });
+
+      document.querySelectorAll('[data-social-provider]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this._handleSocialProviderClick(btn.getAttribute('data-social-provider'));
+        });
+      });
+
+      document.getElementById('btn-social-back').addEventListener('click', () => {
+        this.sound.playSelect();
+        this._socialProvider = null;
+        this._clearAuthFeedback();
+        this._renderAuthDialog();
+      });
+
+      document.getElementById('form-social-connect').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!this.social || !this._socialProvider) return;
+        const idVal = document.getElementById('social-id-input').value;
+        const nickVal = document.getElementById('social-nick-input').value;
+        const btn = document.getElementById('btn-social-submit');
+        btn.disabled = true;
+        try {
+          const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+          const u = await this.social.socialLogin(
+            this._socialProvider,
+            idVal,
+            nickVal,
+            this.save.clanName,
+            this.save.clanEmblem,
+            totalCrowns
+          );
+          this._socialProvider = null;
+          this.sound.playUpgrade();
+          this._showAuthFeedback(this.t('authSuccessRegister', { code: u.friendCode }), 'ok');
+          this._renderAuthDialog();
+          this._renderHome();
+        } catch (err) {
+          this._showAuthFeedback((err && err.message) || this.t('authSocialErrId'), 'err');
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       document.getElementById('btn-copy-auth-code').addEventListener('click', (e) => {
@@ -938,6 +995,12 @@
       setText('btn-signup-submit', 'authSignUpSubmit');
       setText('lbl-auth-pi-desc', 'authPiDesc');
       setText('lbl-auth-pi-btn', 'authPiBtn');
+      setText('lbl-auth-social-divider', 'authSocialDivider');
+      setText('lbl-social-google', 'authContinueGoogle');
+      setText('lbl-social-facebook', 'authContinueFacebook');
+      setText('lbl-social-x', 'authContinueX');
+      setText('btn-social-back', 'authSocialBack');
+      setText('lbl-social-nick', 'authSocialNickLabel');
       setText('lbl-auth-code', 'authFriendCodeLabel');
       setText('btn-auth-logout', 'authLogoutBtn');
       setText('lbl-auth-lang', 'authLangLabel');
@@ -961,12 +1024,14 @@
       const loginPass = document.getElementById('login-password');
       const signUser = document.getElementById('signup-username');
       const signPass = document.getElementById('signup-password');
+      const socialNick = document.getElementById('social-nick-input');
       const chatInp = document.getElementById('chat-input');
       const friendSearch = document.getElementById('friends-search-input');
       if (loginUser) loginUser.placeholder = this.t('authUsernamePlaceholder');
       if (signUser) signUser.placeholder = this.t('authUsernamePlaceholder');
       if (loginPass) loginPass.placeholder = this.t('authPasswordPlaceholder');
       if (signPass) signPass.placeholder = this.t('authPasswordPlaceholder');
+      if (socialNick) socialNick.placeholder = this.t('authSocialNickPlaceholder');
       if (chatInp) chatInp.placeholder = this.t('chatPlaceholder');
       if (friendSearch) friendSearch.placeholder = this.t('friendsSearchPlaceholder');
 
@@ -1185,26 +1250,153 @@
       document.getElementById('panel-signin').hidden = tabName !== 'signin';
       document.getElementById('panel-signup').hidden = tabName !== 'signup';
       document.getElementById('panel-pi').hidden = tabName !== 'pi';
+      const socialSec = document.getElementById('auth-social-section');
+      if (socialSec) socialSec.classList.toggle('hidden', tabName === 'pi');
       this._clearAuthFeedback();
+    }
+
+    async _handleSocialProviderClick(provider) {
+      if (!this.social || !provider) return;
+      this.sound.playSelect();
+      this._clearAuthFeedback();
+      if (this.social.isAuth0Configured()) {
+        try {
+          await this.social.startAuth0SocialLogin(provider);
+          return;
+        } catch (err) {
+          this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          return;
+        }
+      }
+      this._socialProvider = provider;
+      this._renderAuthDialog();
+      const inp = document.getElementById('social-id-input');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      const nick = document.getElementById('social-nick-input');
+      if (nick) nick.value = '';
+    }
+
+    _renderSocialConnectView(provider) {
+      const names = { google: 'Google', facebook: 'Facebook', x: 'X (Twitter)' };
+      const pName = names[provider] || 'Google';
+      const badge = document.getElementById('social-connect-badge');
+      if (badge) {
+        badge.innerHTML = '';
+        const srcBtn = document.getElementById(`btn-social-${provider}`);
+        const srcSvg = srcBtn ? srcBtn.querySelector('svg') : null;
+        if (srcSvg) badge.appendChild(srcSvg.cloneNode(true));
+        const lbl = document.createElement('span');
+        const titleKey = provider === 'x' ? 'authSocialTitleX' : provider === 'facebook' ? 'authSocialTitleFacebook' : 'authSocialTitleGoogle';
+        lbl.textContent = this.t(titleKey);
+        badge.appendChild(lbl);
+      }
+
+      const idLabel = document.getElementById('lbl-social-id');
+      const idInput = document.getElementById('social-id-input');
+      if (idLabel && idInput) {
+        if (provider === 'x') {
+          idLabel.textContent = this.t('authSocialIdLabelX');
+          idInput.placeholder = this.t('authSocialIdPlaceholderX');
+          idInput.setAttribute('autocomplete', 'username');
+          idInput.setAttribute('inputmode', 'text');
+        } else if (provider === 'facebook') {
+          idLabel.textContent = this.t('authSocialIdLabelEmail');
+          idInput.placeholder = this.t('authSocialIdPlaceholderFacebook');
+          idInput.setAttribute('autocomplete', 'email');
+          idInput.setAttribute('inputmode', 'email');
+        } else {
+          idLabel.textContent = this.t('authSocialIdLabelEmail');
+          idInput.placeholder = this.t('authSocialIdPlaceholderGoogle');
+          idInput.setAttribute('autocomplete', 'email');
+          idInput.setAttribute('inputmode', 'email');
+        }
+      }
+
+      const noteEl = document.getElementById('lbl-social-demo-note');
+      if (noteEl) noteEl.textContent = this.t('authSocialDemoNote', { provider: pName });
+      const submitBtn = document.getElementById('btn-social-submit');
+      if (submitBtn) submitBtn.textContent = this.t('authSocialSubmit', { provider: pName });
+
+      const savedWrap = document.getElementById('social-saved-wrap');
+      const savedChips = document.getElementById('social-saved-chips');
+      const savedLbl = document.getElementById('lbl-social-saved');
+      const saved = this.social ? this.social.getSavedSocialAccounts(provider) : [];
+      if (savedWrap && savedChips && savedLbl) {
+        savedChips.innerHTML = '';
+        if (saved.length > 0) {
+          savedWrap.classList.remove('hidden');
+          savedLbl.textContent = this.t('authSocialSavedTitle', { provider: pName });
+          saved.forEach((acc) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'social-saved-chip';
+            chip.textContent = `@${acc.username} (${acc.friendCode || ''})`;
+            chip.addEventListener('click', async () => {
+              chip.disabled = true;
+              try {
+                const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+                const u = await this.social.socialLogin(
+                  provider,
+                  acc.identifier,
+                  acc.username,
+                  this.save.clanName,
+                  this.save.clanEmblem,
+                  totalCrowns
+                );
+                this._socialProvider = null;
+                this.sound.playUpgrade();
+                this._showAuthFeedback(this.t('authSuccessLogin', { user: u.username }), 'ok');
+                this._renderAuthDialog();
+                this._renderHome();
+              } catch (err) {
+                this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+              } finally {
+                chip.disabled = false;
+              }
+            });
+            savedChips.appendChild(chip);
+          });
+        } else {
+          savedWrap.classList.add('hidden');
+        }
+      }
     }
 
     _renderAuthDialog() {
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
       const guestView = document.getElementById('auth-guest-view');
+      const socialView = document.getElementById('auth-social-connect-view');
 
       if (user) {
         profView.classList.remove('hidden');
         guestView.classList.add('hidden');
+        if (socialView) socialView.classList.add('hidden');
         document.getElementById('auth-profile-emblem').textContent = this.save.clanEmblem || '🛡️';
         document.getElementById('auth-profile-name').textContent = this.t('authLoggedAs', { user: user.username });
         const mode = this.social.session ? this.social.session.mode : 'local';
-        const modeKey = mode === 'pi' ? 'authModePi' : mode === 'server' ? 'authModeServer' : 'authModeLocal';
+        const modeMap = {
+          pi: 'authModePi',
+          google: 'authModeGoogle',
+          facebook: 'authModeFacebook',
+          x: 'authModeX',
+          server: 'authModeServer'
+        };
+        const modeKey = modeMap[mode] || 'authModeLocal';
         document.getElementById('auth-profile-mode').textContent = this.t(modeKey);
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
+      } else if (this._socialProvider && socialView) {
+        profView.classList.add('hidden');
+        guestView.classList.add('hidden');
+        socialView.classList.remove('hidden');
+        this._renderSocialConnectView(this._socialProvider);
       } else {
         profView.classList.add('hidden');
         guestView.classList.remove('hidden');
+        if (socialView) socialView.classList.add('hidden');
         this._switchAuthTab(this._activeAuthTab || 'signin');
       }
 

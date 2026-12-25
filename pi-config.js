@@ -17,5 +17,12 @@ window.PI_CONFIG = {
   // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
   // ou sem backend configurado (útil para testes locais e no APK offline).
   // Em produção na Mainnet, mude para false.
-  allowDemoFallback: true
+  allowDemoFallback: true,
+
+  // Opcional: conecte um tenant Auth0 (SPA com Google, Facebook e X/Twitter habilitados)
+  // para login OAuth real com PKCE. Sem preencher, usa vinculação rápida local/servidor.
+  auth0: {
+    domain: '',
+    clientId: ''
+  }
 };

@@ -6,6 +6,36 @@
   const LOCAL_ACCOUNTS_KEY = 'guerra_de_clas_local_accounts_v1';
   const LOCAL_FRIENDS_KEY = 'guerra_de_clas_local_friends_v1';
   const LOCAL_CHAT_KEY = 'guerra_de_clas_local_chat_v1';
+  const SOCIAL_SAVED_KEY = 'guerra_de_clas_social_saved_v1';
+  const PKCE_SESSION_KEY = 'gdc_pkce_state_v1';
+
+  const AUTH0_CONNECTIONS = {
+    google: 'google-oauth2',
+    facebook: 'facebook',
+    x: 'twitter'
+  };
+
+  function toBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function randomPkceString(byteLen) {
+    const arr = new Uint8Array(byteLen || 32);
+    if (global.crypto && global.crypto.getRandomValues) {
+      global.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return toBase64Url(arr);
+  }
+
+  async function sha256Base64Url(str) {
+    if (!global.crypto || !global.crypto.subtle || !global.TextEncoder) return str;
+    const digest = await global.crypto.subtle.digest('SHA-256', new global.TextEncoder().encode(str));
+    return toBase64Url(new Uint8Array(digest));
+  }
 
   const DEFAULT_COMMANDERS = [
     { id: 'npc_valquiria', username: 'Valquiria_BR', friendCode: '#GDC-V4L1', clanName: 'Escudo Solar', clanEmblem: '⚔️', crowns: 7, isPi: false, isBot: true, online: true, deck: ['cavaleiro', 'arqueira', 'guerreiro', 'saraivada', 'mago'] },
@@ -309,9 +339,232 @@
         clanEmblem: clanEmblem || '🛡️',
         crowns: Number(crowns || 0),
         isPi: true,
+        provider: 'pi',
         demo: Boolean(piResult.user.demo)
       };
       this._saveSession(`pi-local-${piResult.user.uid}`, user, piResult.user.demo ? 'local' : 'pi');
+      return user;
+    }
+
+    isAuth0Configured() {
+      const cfg = global.PI_CONFIG && global.PI_CONFIG.auth0;
+      const isWeb = global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:');
+      if (!cfg || !cfg.domain || !cfg.clientId || !isWeb) return false;
+      const host = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      return /^[a-z0-9.-]+(:\d+)?$/i.test(host);
+    }
+
+    getSavedSocialAccounts(provider) {
+      const all = loadJson(SOCIAL_SAVED_KEY, []);
+      if (!Array.isArray(all)) return [];
+      return provider ? all.filter((a) => a.provider === provider) : all;
+    }
+
+    _rememberSocialAccount(provider, identifier, user) {
+      const all = loadJson(SOCIAL_SAVED_KEY, []);
+      const cleanId = String(identifier || user.username || '').trim();
+      const next = [
+        { provider, identifier: cleanId, username: user.username, friendCode: user.friendCode, ts: Date.now() },
+        ...(Array.isArray(all) ? all.filter((a) => !(a.provider === provider && a.identifier.toLowerCase() === cleanId.toLowerCase())) : [])
+      ].slice(0, 8);
+      saveJson(SOCIAL_SAVED_KEY, next);
+    }
+
+    async startAuth0SocialLogin(provider) {
+      if (!this.isAuth0Configured()) {
+        throw new Error('Auth0 não configurado.');
+      }
+      const cfg = global.PI_CONFIG.auth0;
+      const domain = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      const clientId = String(cfg.clientId).trim();
+      const connection = AUTH0_CONNECTIONS[provider] || 'google-oauth2';
+      const verifier = randomPkceString(32);
+      const state = randomPkceString(18);
+      const challenge = await sha256Base64Url(verifier);
+      const redirectUri = `${global.location.origin}${global.location.pathname}`;
+
+      try {
+        global.sessionStorage.setItem(PKCE_SESSION_KEY, JSON.stringify({
+          verifier,
+          state,
+          provider,
+          domain,
+          clientId,
+          redirectUri
+        }));
+      } catch {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+
+      const scheme = domain.startsWith('127.0.0.1:') ? 'http' : 'https';
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope: 'openid profile email',
+        connection,
+        state,
+        code_challenge: challenge,
+        code_challenge_method: 'S256'
+      });
+      global.location.assign(`${scheme}://${domain}/authorize?${params.toString()}`);
+    }
+
+    async handleOAuthCallback(clanName, clanEmblem, crowns) {
+      let query;
+      try {
+        query = new URLSearchParams(global.location.search);
+      } catch {
+        return null;
+      }
+      const code = query.get('code');
+      const state = query.get('state');
+      const oauthErr = query.get('error');
+      if ((!code && !oauthErr) || !state) return null;
+
+      let pending = null;
+      try {
+        const raw = global.sessionStorage.getItem(PKCE_SESSION_KEY);
+        if (raw) pending = JSON.parse(raw);
+        global.sessionStorage.removeItem(PKCE_SESSION_KEY);
+      } catch {
+        pending = null;
+      }
+
+      if (global.history && typeof global.history.replaceState === 'function') {
+        global.history.replaceState({}, global.document.title, global.location.pathname);
+      }
+
+      if (oauthErr) {
+        throw new Error(query.get('error_description') || this.i18n.t('authErrServer'));
+      }
+      if (!pending || pending.state !== state) {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+
+      const scheme = pending.domain.startsWith('127.0.0.1:') ? 'http' : 'https';
+      const tokenRes = await fetch(`${scheme}://${pending.domain}/oauth/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: pending.clientId,
+          code_verifier: pending.verifier,
+          code,
+          redirect_uri: pending.redirectUri
+        }).toString()
+      });
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenData.access_token) {
+        throw new Error(tokenData.error_description || this.i18n.t('authErrServer'));
+      }
+
+      if (this.hasServer()) {
+        const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            accessToken: tokenData.access_token,
+            provider: pending.provider,
+            clanName,
+            clanEmblem,
+            crowns
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
+        this._saveSession(data.token, data.user, pending.provider);
+        return { ok: true, user: data.user };
+      }
+
+      const userInfoRes = await fetch(`${scheme}://${pending.domain}/userinfo`, {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` }
+      });
+      const profile = await userInfoRes.json().catch(() => null);
+      if (!userInfoRes.ok || !profile || !profile.sub) {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+      const rawName = String(profile.nickname || profile.name || profile.email || pending.provider).split('@')[0].replace(/\s+/g, '_').slice(0, 20);
+      const cleanName = rawName.length >= 3 ? rawName : `${rawName}_gdc`;
+      const user = {
+        id: `oa_${pending.provider}_${await localHash(profile.sub)}`,
+        username: cleanName,
+        friendCode: genCode(profile.sub),
+        clanName: clanName || 'Clã Escudo Azul',
+        clanEmblem: clanEmblem || '🛡️',
+        crowns: Number(crowns || 0),
+        isPi: false,
+        provider: pending.provider
+      };
+      this._saveSession(`oauth-${pending.provider}-${Date.now()}`, user, pending.provider);
+      return { ok: true, user };
+    }
+
+    async socialLogin(provider, identifier, displayName, clanName, clanEmblem, crowns) {
+      const cleanId = String(identifier || '').trim().slice(0, 80);
+      if (cleanId.length < 3) {
+        throw new Error(this.i18n.t('authSocialErrId'));
+      }
+      const prov = provider === 'facebook' || provider === 'x' ? provider : 'google';
+
+      if (this.pi) await this.pi.probeBackend();
+      if (this.hasServer()) {
+        const res = await fetch(this._apiUrl('/api/auth/social'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: prov,
+            identifier: cleanId,
+            displayName: String(displayName || '').trim().slice(0, 20),
+            clanName,
+            clanEmblem,
+            crowns
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
+        this._rememberSocialAccount(prov, cleanId, data.user);
+        this._saveSession(data.token, data.user, prov);
+        this.connectStream(data.user.clanName);
+        await this.refreshFriends();
+        return data.user;
+      }
+
+      // Static GitHub Pages / Offline APK fallback
+      const accounts = loadJson(LOCAL_ACCOUNTS_KEY, {});
+      const normKey = `soc_${prov}_${cleanId.toLowerCase()}`;
+      let acc = accounts[normKey];
+      if (!acc) {
+        const rawCand = String(displayName || '').trim()
+          || (cleanId.includes('@') && !cleanId.startsWith('@') ? cleanId.split('@')[0] : cleanId.replace(/^@+/, ''));
+        let uname = rawCand.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-\u00C0-\u024F]/g, '').slice(0, 18);
+        if (uname.length < 3) uname = `${uname || prov}_gdc`.slice(0, 18);
+        const idHash = (await localHash(normKey)).slice(0, 10);
+        acc = {
+          id: `soc_${prov}_${idHash}`,
+          username: uname,
+          friendCode: genCode(normKey),
+          provider: prov,
+          clanName: clanName || 'Clã Escudo Azul',
+          clanEmblem: clanEmblem || '🛡️',
+          crowns: Number(crowns || 0),
+          isPi: false
+        };
+        accounts[normKey] = acc;
+        saveJson(LOCAL_ACCOUNTS_KEY, accounts);
+      }
+      const user = {
+        id: acc.id,
+        username: acc.username,
+        friendCode: acc.friendCode,
+        provider: prov,
+        clanName: acc.clanName || clanName || 'Clã Escudo Azul',
+        clanEmblem: acc.clanEmblem || clanEmblem || '🛡️',
+        crowns: acc.crowns || Number(crowns || 0),
+        isPi: false
+      };
+      this._rememberSocialAccount(prov, cleanId, user);
+      this._saveSession(`local-soc-${prov}`, user, prov);
       return user;
     }
 

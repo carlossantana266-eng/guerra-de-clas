@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -291,6 +291,59 @@
             </button>
           </div>
         </div>
+
+        <div id="auth-social-section" class="auth-social-section">
+          <div class="auth-divider"><span id="lbl-auth-social-divider">ou use sua conta social</span></div>
+          <div class="social-auth-stack">
+            <button type="button" id="btn-social-google" class="social-auth-btn social-btn-google" data-social-provider="google">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.26-.97 2.33-2.06 3.04l3.33 2.58c1.94-1.79 3.06-4.43 3.06-7.55 0-.72-.06-1.42-.19-2.09H12z"/>
+                <path fill="#34A853" d="M12 21.8c2.77 0 5.1-.92 6.8-2.48l-3.33-2.58c-.92.62-2.1.99-3.47.99-2.67 0-4.93-1.8-5.74-4.23H2.82v2.66A10.2 10.2 0 0 0 12 21.8z"/>
+                <path fill="#4A90E2" d="M6.26 13.5a6.12 6.12 0 0 1 0-3.9V6.94H2.82a10.2 10.2 0 0 0 0 9.22l3.44-2.66z"/>
+                <path fill="#FBBC05" d="M12 5.27c1.51 0 2.86.52 3.92 1.53l2.94-2.94C17.09 2.22 14.77 1.2 12 1.2A10.2 10.2 0 0 0 2.82 6.94l3.44 2.66C7.07 7.07 9.33 5.27 12 5.27z"/>
+              </svg>
+              <span id="lbl-social-google">Continuar com Google</span>
+            </button>
+
+            <button type="button" id="btn-social-facebook" class="social-auth-btn social-btn-facebook" data-social-provider="facebook">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#FFFFFF" d="M13.6 21.5v-8.4h2.8l.42-3.3H13.6V7.7c0-.95.26-1.6 1.63-1.6h1.74V3.14c-.3-.04-1.33-.14-2.54-.14-2.51 0-4.23 1.53-4.23 4.35v2.45H7.4v3.3h2.8v8.4h3.4z"/>
+              </svg>
+              <span id="lbl-social-facebook">Continuar com Facebook</span>
+            </button>
+
+            <button type="button" id="btn-social-x" class="social-auth-btn social-btn-x" data-social-provider="x">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#FFFFFF" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+              <span id="lbl-social-x">Continuar com X (Twitter)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conexão rápida com Google / Facebook / X -->
+      <div id="auth-social-connect-view" class="auth-social-connect hidden">
+        <div class="social-connect-head">
+          <button id="btn-social-back" class="btn-social-back" type="button">← Voltar</button>
+          <span id="social-connect-badge" class="social-connect-badge"></span>
+        </div>
+
+        <div id="social-saved-wrap" class="social-saved-wrap hidden">
+          <span id="lbl-social-saved" class="field-label">Contas recentes:</span>
+          <div id="social-saved-chips" class="social-saved-chips"></div>
+        </div>
+
+        <form id="form-social-connect" class="auth-form">
+          <label id="lbl-social-id" class="field-label" for="social-id-input">E-mail ou @usuário</label>
+          <input id="social-id-input" name="social_id" class="text-input" type="text" autocomplete="email" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="next" required minlength="3" maxlength="80" />
+
+          <label id="lbl-social-nick" class="field-label" for="social-nick-input">Nome no jogo (opcional)</label>
+          <input id="social-nick-input" name="nickname" class="text-input" type="text" autocomplete="nickname" spellcheck="false" enterkeyhint="done" maxlength="20" />
+
+          <p id="lbl-social-demo-note" class="social-mode-note"></p>
+          <button id="btn-social-submit" class="btn-primary" type="submit">Continuar</button>
+        </form>
       </div>
 
       <!-- Seletor de Idioma -->
@@ -496,12 +549,12 @@
   </dialog>
 
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script src="./i18n.js?v=5"></script>
-  <script src="./pi-config.js?v=5"></script>
-  <script src="./pi-bridge.js?v=5"></script>
-  <script src="./social.js?v=5"></script>
-  <script src="./audio.js?v=5"></script>
-  <script src="./game.js?v=5"></script>
+  <script src="./i18n.js?v=6"></script>
+  <script src="./pi-config.js?v=6"></script>
+  <script src="./pi-bridge.js?v=6"></script>
+  <script src="./social.js?v=6"></script>
+  <script src="./audio.js?v=6"></script>
+  <script src="./game.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
