@@ -1391,7 +1391,7 @@ kbd {
   line-height: 1.15;
 }
 
-.shop-pi-meta span {
+.shop-pi-meta > div span {
   display: block;
   font-size: 0.72rem;
   color: #e8dcc4;
