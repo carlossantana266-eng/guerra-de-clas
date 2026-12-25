@@ -383,6 +383,12 @@
       this.dlgShop = document.getElementById('dialog-shop');
       this.pi = typeof window.PiNetworkBridge === 'function' ? new window.PiNetworkBridge() : null;
       this._shopBusy = false;
+      if (this.pi && typeof this.pi.probeBackend === 'function') {
+        this.pi.probeBackend().then(() => {
+          this._renderHome();
+          if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
+        });
+      }
 
       // Runtime state
       this.mode = 'home'; // home | battle | paused | ended
@@ -616,7 +622,7 @@
         } else {
           authLabel.textContent = 'Entrar com Pi Network';
         }
-        const live = this.pi && this.pi.sdkAvailable && this.pi.hasBackend();
+        const live = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
         modePill.classList.toggle('is-live', Boolean(live));
         modePill.textContent = live ? (this.pi.sandbox ? 'Testnet' : 'Mainnet') : 'Demo';
       }
@@ -840,9 +846,9 @@
         authBtn.textContent = 'Trocar';
       } else {
         statusEl.textContent = modeText;
-        subEl.textContent = this.pi && this.pi.sdkAvailable
+        subEl.textContent = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend()
           ? 'Toque em Conectar para entrar com sua conta Pi.'
-          : 'Fora do Pi Browser: você pode testar a loja em modo demo.';
+          : 'Fora do Pi Browser ou sem servidor: você pode testar a loja em modo demo.';
         authBtn.textContent = 'Conectar';
       }
 
