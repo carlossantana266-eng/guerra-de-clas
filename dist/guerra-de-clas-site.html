@@ -1799,6 +1799,155 @@ kbd {
   padding: 0.35rem 0;
 }
 
+.auth-social-section {
+  margin-top: 0.85rem;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  border-block-end: 1.5px solid #d1be96;
+}
+
+.social-auth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.social-auth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-block-size: 44px;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+  font-weight: 800;
+  border: 2px solid transparent;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.social-auth-btn:hover {
+  filter: brightness(0.97);
+}
+
+.social-auth-btn:active {
+  transform: translateY(1px);
+}
+
+.social-auth-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.social-btn-google {
+  background: #ffffff;
+  color: #1f1f1f;
+  border-color: #c7bba4;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+}
+
+.social-btn-facebook {
+  background: #1877f2;
+  color: #ffffff;
+  border-color: #0e5bc2;
+  box-shadow: 0 2px 0 #0c4a9e;
+}
+
+.social-btn-x {
+  background: #111418;
+  color: #ffffff;
+  border-color: #2f353d;
+  box-shadow: 0 2px 0 #000000;
+}
+
+.auth-social-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.social-connect-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1.5px solid #d1be96;
+}
+
+.btn-social-back {
+  min-block-size: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 10px;
+  background: #efe3c8;
+  border: 1.5px solid #b59d70;
+  color: var(--wood-dark);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.social-connect-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--wood-dark);
+}
+
+.social-connect-badge svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.social-saved-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.social-saved-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.social-saved-chip {
+  min-block-size: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--royal);
+  background: #e7f0ff;
+  color: var(--royal-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.social-mode-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
 .auth-profile-view {
   display: flex;
   flex-direction: column;
@@ -2534,6 +2683,59 @@ kbd {
             </button>
           </div>
         </div>
+
+        <div id="auth-social-section" class="auth-social-section">
+          <div class="auth-divider"><span id="lbl-auth-social-divider">ou use sua conta social</span></div>
+          <div class="social-auth-stack">
+            <button type="button" id="btn-social-google" class="social-auth-btn social-btn-google" data-social-provider="google">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.26-.97 2.33-2.06 3.04l3.33 2.58c1.94-1.79 3.06-4.43 3.06-7.55 0-.72-.06-1.42-.19-2.09H12z"/>
+                <path fill="#34A853" d="M12 21.8c2.77 0 5.1-.92 6.8-2.48l-3.33-2.58c-.92.62-2.1.99-3.47.99-2.67 0-4.93-1.8-5.74-4.23H2.82v2.66A10.2 10.2 0 0 0 12 21.8z"/>
+                <path fill="#4A90E2" d="M6.26 13.5a6.12 6.12 0 0 1 0-3.9V6.94H2.82a10.2 10.2 0 0 0 0 9.22l3.44-2.66z"/>
+                <path fill="#FBBC05" d="M12 5.27c1.51 0 2.86.52 3.92 1.53l2.94-2.94C17.09 2.22 14.77 1.2 12 1.2A10.2 10.2 0 0 0 2.82 6.94l3.44 2.66C7.07 7.07 9.33 5.27 12 5.27z"/>
+              </svg>
+              <span id="lbl-social-google">Continuar com Google</span>
+            </button>
+
+            <button type="button" id="btn-social-facebook" class="social-auth-btn social-btn-facebook" data-social-provider="facebook">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#FFFFFF" d="M13.6 21.5v-8.4h2.8l.42-3.3H13.6V7.7c0-.95.26-1.6 1.63-1.6h1.74V3.14c-.3-.04-1.33-.14-2.54-.14-2.51 0-4.23 1.53-4.23 4.35v2.45H7.4v3.3h2.8v8.4h3.4z"/>
+              </svg>
+              <span id="lbl-social-facebook">Continuar com Facebook</span>
+            </button>
+
+            <button type="button" id="btn-social-x" class="social-auth-btn social-btn-x" data-social-provider="x">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#FFFFFF" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+              <span id="lbl-social-x">Continuar com X (Twitter)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conexão rápida com Google / Facebook / X -->
+      <div id="auth-social-connect-view" class="auth-social-connect hidden">
+        <div class="social-connect-head">
+          <button id="btn-social-back" class="btn-social-back" type="button">← Voltar</button>
+          <span id="social-connect-badge" class="social-connect-badge"></span>
+        </div>
+
+        <div id="social-saved-wrap" class="social-saved-wrap hidden">
+          <span id="lbl-social-saved" class="field-label">Contas recentes:</span>
+          <div id="social-saved-chips" class="social-saved-chips"></div>
+        </div>
+
+        <form id="form-social-connect" class="auth-form">
+          <label id="lbl-social-id" class="field-label" for="social-id-input">E-mail ou @usuário</label>
+          <input id="social-id-input" name="social_id" class="text-input" type="text" autocomplete="email" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="next" required minlength="3" maxlength="80" />
+
+          <label id="lbl-social-nick" class="field-label" for="social-nick-input">Nome no jogo (opcional)</label>
+          <input id="social-nick-input" name="nickname" class="text-input" type="text" autocomplete="nickname" spellcheck="false" enterkeyhint="done" maxlength="20" />
+
+          <p id="lbl-social-demo-note" class="social-mode-note"></p>
+          <button id="btn-social-submit" class="btn-primary" type="submit">Continuar</button>
+        </form>
       </div>
 
       <!-- Seletor de Idioma -->
@@ -2890,6 +3092,28 @@ kbd {
       authModeServer: 'Conta no Servidor',
       authModeLocal: 'Conta Local (Offline)',
       authModePi: 'Conta Pi Network',
+      authModeGoogle: 'Conta Google',
+      authModeFacebook: 'Conta Facebook',
+      authModeX: 'Conta X (Twitter)',
+      authSocialDivider: 'ou use sua conta social',
+      authContinueGoogle: 'Continuar com Google',
+      authContinueFacebook: 'Continuar com Facebook',
+      authContinueX: 'Continuar com X (Twitter)',
+      authSocialBack: '← Voltar',
+      authSocialTitleGoogle: 'Entrar com Google',
+      authSocialTitleFacebook: 'Entrar com Facebook',
+      authSocialTitleX: 'Entrar com X (Twitter)',
+      authSocialIdLabelEmail: 'E-mail ou nome da conta',
+      authSocialIdPlaceholderGoogle: 'ex.: comandante@gmail.com',
+      authSocialIdPlaceholderFacebook: 'ex.: joao.silva@fb.com ou João Silva',
+      authSocialIdLabelX: '@usuário do X',
+      authSocialIdPlaceholderX: 'ex.: @ComandanteX',
+      authSocialNickLabel: 'Nome no jogo (opcional)',
+      authSocialNickPlaceholder: 'Ex.: GuerreiroBR',
+      authSocialSubmit: 'Continuar com {provider}',
+      authSocialDemoNote: 'Modo rápido: vincula sua conta {provider} no jogo e gera seu código #GDC. Para login OAuth real na nuvem, configure Auth0 em pi-config.js.',
+      authSocialSavedTitle: 'Contas {provider} recentes:',
+      authSocialErrId: 'Informe um e-mail ou @usuário com pelo menos 3 caracteres.',
       authFriendCodeLabel: 'Seu código de amigo:',
       authCopyCode: 'Copiar',
       authCopied: 'Copiado!',
@@ -3109,6 +3333,28 @@ kbd {
       authModeServer: 'Server Account',
       authModeLocal: 'Local Account (Offline)',
       authModePi: 'Pi Network Account',
+      authModeGoogle: 'Google Account',
+      authModeFacebook: 'Facebook Account',
+      authModeX: 'X (Twitter) Account',
+      authSocialDivider: 'or use a social account',
+      authContinueGoogle: 'Continue with Google',
+      authContinueFacebook: 'Continue with Facebook',
+      authContinueX: 'Continue with X (Twitter)',
+      authSocialBack: '← Back',
+      authSocialTitleGoogle: 'Sign in with Google',
+      authSocialTitleFacebook: 'Sign in with Facebook',
+      authSocialTitleX: 'Sign in with X (Twitter)',
+      authSocialIdLabelEmail: 'Account email or name',
+      authSocialIdPlaceholderGoogle: 'e.g. commander@gmail.com',
+      authSocialIdPlaceholderFacebook: 'e.g. alex.smith or email',
+      authSocialIdLabelX: 'X @username',
+      authSocialIdPlaceholderX: 'e.g. @CommanderX',
+      authSocialNickLabel: 'In-game name (optional)',
+      authSocialNickPlaceholder: 'e.g. KnightCommander',
+      authSocialSubmit: 'Continue with {provider}',
+      authSocialDemoNote: 'Quick link mode: links your {provider} profile in-game and assigns your #GDC code. Add Auth0 in pi-config.js for full cloud OAuth.',
+      authSocialSavedTitle: 'Recent {provider} accounts:',
+      authSocialErrId: 'Enter an email or @handle with at least 3 characters.',
       authFriendCodeLabel: 'Your friend code:',
       authCopyCode: 'Copy',
       authCopied: 'Copied!',
@@ -3323,6 +3569,28 @@ kbd {
       authModeServer: 'Cuenta en Servidor',
       authModeLocal: 'Cuenta Local (Sin conexión)',
       authModePi: 'Cuenta Pi Network',
+      authModeGoogle: 'Cuenta de Google',
+      authModeFacebook: 'Cuenta de Facebook',
+      authModeX: 'Cuenta de X (Twitter)',
+      authSocialDivider: 'o usa tu cuenta social',
+      authContinueGoogle: 'Continuar con Google',
+      authContinueFacebook: 'Continuar con Facebook',
+      authContinueX: 'Continuar con X (Twitter)',
+      authSocialBack: '← Volver',
+      authSocialTitleGoogle: 'Entrar con Google',
+      authSocialTitleFacebook: 'Entrar con Facebook',
+      authSocialTitleX: 'Entrar con X (Twitter)',
+      authSocialIdLabelEmail: 'Correo o nombre de cuenta',
+      authSocialIdPlaceholderGoogle: 'ej.: comandante@gmail.com',
+      authSocialIdPlaceholderFacebook: 'ej.: carlos.ruiz o correo',
+      authSocialIdLabelX: '@usuario de X',
+      authSocialIdPlaceholderX: 'ej.: @ComandanteX',
+      authSocialNickLabel: 'Nombre en el juego (opcional)',
+      authSocialNickPlaceholder: 'Ej.: GuerreroES',
+      authSocialSubmit: 'Continuar con {provider}',
+      authSocialDemoNote: 'Modo rápido: vincula tu perfil de {provider} en el juego y crea tu código #GDC. Añade Auth0 en pi-config.js para OAuth real.',
+      authSocialSavedTitle: 'Cuentas recientes de {provider}:',
+      authSocialErrId: 'Ingresa un correo o @usuario con al menos 3 caracteres.',
       authFriendCodeLabel: 'Tu código de amigo:',
       authCopyCode: 'Copiar',
       authCopied: '¡Copiado!',
@@ -3510,7 +3778,14 @@ window.PI_CONFIG = {
   // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
   // ou sem backend configurado (útil para testes locais e no APK offline).
   // Em produção na Mainnet, mude para false.
-  allowDemoFallback: true
+  allowDemoFallback: true,
+
+  // Opcional: conecte um tenant Auth0 (SPA com Google, Facebook e X/Twitter habilitados)
+  // para login OAuth real com PKCE. Sem preencher, usa vinculação rápida local/servidor.
+  auth0: {
+    domain: '',
+    clientId: ''
+  }
 };
 
   </script>
@@ -3950,6 +4225,36 @@ window.PI_CONFIG = {
   const LOCAL_ACCOUNTS_KEY = 'guerra_de_clas_local_accounts_v1';
   const LOCAL_FRIENDS_KEY = 'guerra_de_clas_local_friends_v1';
   const LOCAL_CHAT_KEY = 'guerra_de_clas_local_chat_v1';
+  const SOCIAL_SAVED_KEY = 'guerra_de_clas_social_saved_v1';
+  const PKCE_SESSION_KEY = 'gdc_pkce_state_v1';
+
+  const AUTH0_CONNECTIONS = {
+    google: 'google-oauth2',
+    facebook: 'facebook',
+    x: 'twitter'
+  };
+
+  function toBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function randomPkceString(byteLen) {
+    const arr = new Uint8Array(byteLen || 32);
+    if (global.crypto && global.crypto.getRandomValues) {
+      global.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return toBase64Url(arr);
+  }
+
+  async function sha256Base64Url(str) {
+    if (!global.crypto || !global.crypto.subtle || !global.TextEncoder) return str;
+    const digest = await global.crypto.subtle.digest('SHA-256', new global.TextEncoder().encode(str));
+    return toBase64Url(new Uint8Array(digest));
+  }
 
   const DEFAULT_COMMANDERS = [
     { id: 'npc_valquiria', username: 'Valquiria_BR', friendCode: '#GDC-V4L1', clanName: 'Escudo Solar', clanEmblem: '⚔️', crowns: 7, isPi: false, isBot: true, online: true, deck: ['cavaleiro', 'arqueira', 'guerreiro', 'saraivada', 'mago'] },
@@ -4253,9 +4558,232 @@ window.PI_CONFIG = {
         clanEmblem: clanEmblem || '🛡️',
         crowns: Number(crowns || 0),
         isPi: true,
+        provider: 'pi',
         demo: Boolean(piResult.user.demo)
       };
       this._saveSession(`pi-local-${piResult.user.uid}`, user, piResult.user.demo ? 'local' : 'pi');
+      return user;
+    }
+
+    isAuth0Configured() {
+      const cfg = global.PI_CONFIG && global.PI_CONFIG.auth0;
+      const isWeb = global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:');
+      if (!cfg || !cfg.domain || !cfg.clientId || !isWeb) return false;
+      const host = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      return /^[a-z0-9.-]+(:\d+)?$/i.test(host);
+    }
+
+    getSavedSocialAccounts(provider) {
+      const all = loadJson(SOCIAL_SAVED_KEY, []);
+      if (!Array.isArray(all)) return [];
+      return provider ? all.filter((a) => a.provider === provider) : all;
+    }
+
+    _rememberSocialAccount(provider, identifier, user) {
+      const all = loadJson(SOCIAL_SAVED_KEY, []);
+      const cleanId = String(identifier || user.username || '').trim();
+      const next = [
+        { provider, identifier: cleanId, username: user.username, friendCode: user.friendCode, ts: Date.now() },
+        ...(Array.isArray(all) ? all.filter((a) => !(a.provider === provider && a.identifier.toLowerCase() === cleanId.toLowerCase())) : [])
+      ].slice(0, 8);
+      saveJson(SOCIAL_SAVED_KEY, next);
+    }
+
+    async startAuth0SocialLogin(provider) {
+      if (!this.isAuth0Configured()) {
+        throw new Error('Auth0 não configurado.');
+      }
+      const cfg = global.PI_CONFIG.auth0;
+      const domain = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      const clientId = String(cfg.clientId).trim();
+      const connection = AUTH0_CONNECTIONS[provider] || 'google-oauth2';
+      const verifier = randomPkceString(32);
+      const state = randomPkceString(18);
+      const challenge = await sha256Base64Url(verifier);
+      const redirectUri = `${global.location.origin}${global.location.pathname}`;
+
+      try {
+        global.sessionStorage.setItem(PKCE_SESSION_KEY, JSON.stringify({
+          verifier,
+          state,
+          provider,
+          domain,
+          clientId,
+          redirectUri
+        }));
+      } catch {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+
+      const scheme = domain.startsWith('127.0.0.1:') ? 'http' : 'https';
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope: 'openid profile email',
+        connection,
+        state,
+        code_challenge: challenge,
+        code_challenge_method: 'S256'
+      });
+      global.location.assign(`${scheme}://${domain}/authorize?${params.toString()}`);
+    }
+
+    async handleOAuthCallback(clanName, clanEmblem, crowns) {
+      let query;
+      try {
+        query = new URLSearchParams(global.location.search);
+      } catch {
+        return null;
+      }
+      const code = query.get('code');
+      const state = query.get('state');
+      const oauthErr = query.get('error');
+      if ((!code && !oauthErr) || !state) return null;
+
+      let pending = null;
+      try {
+        const raw = global.sessionStorage.getItem(PKCE_SESSION_KEY);
+        if (raw) pending = JSON.parse(raw);
+        global.sessionStorage.removeItem(PKCE_SESSION_KEY);
+      } catch {
+        pending = null;
+      }
+
+      if (global.history && typeof global.history.replaceState === 'function') {
+        global.history.replaceState({}, global.document.title, global.location.pathname);
+      }
+
+      if (oauthErr) {
+        throw new Error(query.get('error_description') || this.i18n.t('authErrServer'));
+      }
+      if (!pending || pending.state !== state) {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+
+      const scheme = pending.domain.startsWith('127.0.0.1:') ? 'http' : 'https';
+      const tokenRes = await fetch(`${scheme}://${pending.domain}/oauth/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: pending.clientId,
+          code_verifier: pending.verifier,
+          code,
+          redirect_uri: pending.redirectUri
+        }).toString()
+      });
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenData.access_token) {
+        throw new Error(tokenData.error_description || this.i18n.t('authErrServer'));
+      }
+
+      if (this.hasServer()) {
+        const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            accessToken: tokenData.access_token,
+            provider: pending.provider,
+            clanName,
+            clanEmblem,
+            crowns
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
+        this._saveSession(data.token, data.user, pending.provider);
+        return { ok: true, user: data.user };
+      }
+
+      const userInfoRes = await fetch(`${scheme}://${pending.domain}/userinfo`, {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` }
+      });
+      const profile = await userInfoRes.json().catch(() => null);
+      if (!userInfoRes.ok || !profile || !profile.sub) {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+      const rawName = String(profile.nickname || profile.name || profile.email || pending.provider).split('@')[0].replace(/\s+/g, '_').slice(0, 20);
+      const cleanName = rawName.length >= 3 ? rawName : `${rawName}_gdc`;
+      const user = {
+        id: `oa_${pending.provider}_${await localHash(profile.sub)}`,
+        username: cleanName,
+        friendCode: genCode(profile.sub),
+        clanName: clanName || 'Clã Escudo Azul',
+        clanEmblem: clanEmblem || '🛡️',
+        crowns: Number(crowns || 0),
+        isPi: false,
+        provider: pending.provider
+      };
+      this._saveSession(`oauth-${pending.provider}-${Date.now()}`, user, pending.provider);
+      return { ok: true, user };
+    }
+
+    async socialLogin(provider, identifier, displayName, clanName, clanEmblem, crowns) {
+      const cleanId = String(identifier || '').trim().slice(0, 80);
+      if (cleanId.length < 3) {
+        throw new Error(this.i18n.t('authSocialErrId'));
+      }
+      const prov = provider === 'facebook' || provider === 'x' ? provider : 'google';
+
+      if (this.pi) await this.pi.probeBackend();
+      if (this.hasServer()) {
+        const res = await fetch(this._apiUrl('/api/auth/social'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: prov,
+            identifier: cleanId,
+            displayName: String(displayName || '').trim().slice(0, 20),
+            clanName,
+            clanEmblem,
+            crowns
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
+        this._rememberSocialAccount(prov, cleanId, data.user);
+        this._saveSession(data.token, data.user, prov);
+        this.connectStream(data.user.clanName);
+        await this.refreshFriends();
+        return data.user;
+      }
+
+      // Static GitHub Pages / Offline APK fallback
+      const accounts = loadJson(LOCAL_ACCOUNTS_KEY, {});
+      const normKey = `soc_${prov}_${cleanId.toLowerCase()}`;
+      let acc = accounts[normKey];
+      if (!acc) {
+        const rawCand = String(displayName || '').trim()
+          || (cleanId.includes('@') && !cleanId.startsWith('@') ? cleanId.split('@')[0] : cleanId.replace(/^@+/, ''));
+        let uname = rawCand.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-\u00C0-\u024F]/g, '').slice(0, 18);
+        if (uname.length < 3) uname = `${uname || prov}_gdc`.slice(0, 18);
+        const idHash = (await localHash(normKey)).slice(0, 10);
+        acc = {
+          id: `soc_${prov}_${idHash}`,
+          username: uname,
+          friendCode: genCode(normKey),
+          provider: prov,
+          clanName: clanName || 'Clã Escudo Azul',
+          clanEmblem: clanEmblem || '🛡️',
+          crowns: Number(crowns || 0),
+          isPi: false
+        };
+        accounts[normKey] = acc;
+        saveJson(LOCAL_ACCOUNTS_KEY, accounts);
+      }
+      const user = {
+        id: acc.id,
+        username: acc.username,
+        friendCode: acc.friendCode,
+        provider: prov,
+        clanName: acc.clanName || clanName || 'Clã Escudo Azul',
+        clanEmblem: acc.clanEmblem || clanEmblem || '🛡️',
+        crowns: acc.crowns || Number(crowns || 0),
+        isPi: false
+      };
+      this._rememberSocialAccount(prov, cleanId, user);
+      this._saveSession(`local-soc-${prov}`, user, prov);
       return user;
     }
 
@@ -5209,11 +5737,24 @@ window.PI_CONFIG = {
       this.social = typeof window.SocialManager === 'function' ? new window.SocialManager(this.pi, this.i18n) : null;
       this._shopBusy = false;
       this._activeAuthTab = 'signin';
+      this._socialProvider = null;
       this._friendlyOpponent = null;
 
       if (this.pi && typeof this.pi.probeBackend === 'function') {
-        this.pi.probeBackend().then(() => {
+        this.pi.probeBackend().then(async () => {
           if (this.social) {
+            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+            try {
+              const oauthRes = await this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns);
+              if (oauthRes && oauthRes.ok) {
+                this._renderHome();
+                if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+              }
+            } catch (err) {
+              if (this.dlgAuth) {
+                this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+              }
+            }
             this.social.connectStream(this.save.clanName);
             this.social.refreshFriends();
           }
@@ -5315,6 +5856,7 @@ window.PI_CONFIG = {
 
       document.getElementById('btn-open-auth').addEventListener('click', () => {
         this.sound.playSelect();
+        this._socialProvider = null;
         this._clearAuthFeedback();
         this._renderAuthDialog();
         this.dlgAuth.showModal();
@@ -5453,9 +5995,52 @@ window.PI_CONFIG = {
           this.pi.user = null;
           this.pi.accessToken = null;
         }
+        this._socialProvider = null;
         this._clearAuthFeedback();
         this._renderAuthDialog();
         this._renderHome();
+      });
+
+      document.querySelectorAll('[data-social-provider]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this._handleSocialProviderClick(btn.getAttribute('data-social-provider'));
+        });
+      });
+
+      document.getElementById('btn-social-back').addEventListener('click', () => {
+        this.sound.playSelect();
+        this._socialProvider = null;
+        this._clearAuthFeedback();
+        this._renderAuthDialog();
+      });
+
+      document.getElementById('form-social-connect').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!this.social || !this._socialProvider) return;
+        const idVal = document.getElementById('social-id-input').value;
+        const nickVal = document.getElementById('social-nick-input').value;
+        const btn = document.getElementById('btn-social-submit');
+        btn.disabled = true;
+        try {
+          const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+          const u = await this.social.socialLogin(
+            this._socialProvider,
+            idVal,
+            nickVal,
+            this.save.clanName,
+            this.save.clanEmblem,
+            totalCrowns
+          );
+          this._socialProvider = null;
+          this.sound.playUpgrade();
+          this._showAuthFeedback(this.t('authSuccessRegister', { code: u.friendCode }), 'ok');
+          this._renderAuthDialog();
+          this._renderHome();
+        } catch (err) {
+          this._showAuthFeedback((err && err.message) || this.t('authSocialErrId'), 'err');
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       document.getElementById('btn-copy-auth-code').addEventListener('click', (e) => {
@@ -5757,6 +6342,12 @@ window.PI_CONFIG = {
       setText('btn-signup-submit', 'authSignUpSubmit');
       setText('lbl-auth-pi-desc', 'authPiDesc');
       setText('lbl-auth-pi-btn', 'authPiBtn');
+      setText('lbl-auth-social-divider', 'authSocialDivider');
+      setText('lbl-social-google', 'authContinueGoogle');
+      setText('lbl-social-facebook', 'authContinueFacebook');
+      setText('lbl-social-x', 'authContinueX');
+      setText('btn-social-back', 'authSocialBack');
+      setText('lbl-social-nick', 'authSocialNickLabel');
       setText('lbl-auth-code', 'authFriendCodeLabel');
       setText('btn-auth-logout', 'authLogoutBtn');
       setText('lbl-auth-lang', 'authLangLabel');
@@ -5780,12 +6371,14 @@ window.PI_CONFIG = {
       const loginPass = document.getElementById('login-password');
       const signUser = document.getElementById('signup-username');
       const signPass = document.getElementById('signup-password');
+      const socialNick = document.getElementById('social-nick-input');
       const chatInp = document.getElementById('chat-input');
       const friendSearch = document.getElementById('friends-search-input');
       if (loginUser) loginUser.placeholder = this.t('authUsernamePlaceholder');
       if (signUser) signUser.placeholder = this.t('authUsernamePlaceholder');
       if (loginPass) loginPass.placeholder = this.t('authPasswordPlaceholder');
       if (signPass) signPass.placeholder = this.t('authPasswordPlaceholder');
+      if (socialNick) socialNick.placeholder = this.t('authSocialNickPlaceholder');
       if (chatInp) chatInp.placeholder = this.t('chatPlaceholder');
       if (friendSearch) friendSearch.placeholder = this.t('friendsSearchPlaceholder');
 
@@ -6004,26 +6597,153 @@ window.PI_CONFIG = {
       document.getElementById('panel-signin').hidden = tabName !== 'signin';
       document.getElementById('panel-signup').hidden = tabName !== 'signup';
       document.getElementById('panel-pi').hidden = tabName !== 'pi';
+      const socialSec = document.getElementById('auth-social-section');
+      if (socialSec) socialSec.classList.toggle('hidden', tabName === 'pi');
       this._clearAuthFeedback();
+    }
+
+    async _handleSocialProviderClick(provider) {
+      if (!this.social || !provider) return;
+      this.sound.playSelect();
+      this._clearAuthFeedback();
+      if (this.social.isAuth0Configured()) {
+        try {
+          await this.social.startAuth0SocialLogin(provider);
+          return;
+        } catch (err) {
+          this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          return;
+        }
+      }
+      this._socialProvider = provider;
+      this._renderAuthDialog();
+      const inp = document.getElementById('social-id-input');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      const nick = document.getElementById('social-nick-input');
+      if (nick) nick.value = '';
+    }
+
+    _renderSocialConnectView(provider) {
+      const names = { google: 'Google', facebook: 'Facebook', x: 'X (Twitter)' };
+      const pName = names[provider] || 'Google';
+      const badge = document.getElementById('social-connect-badge');
+      if (badge) {
+        badge.innerHTML = '';
+        const srcBtn = document.getElementById(`btn-social-${provider}`);
+        const srcSvg = srcBtn ? srcBtn.querySelector('svg') : null;
+        if (srcSvg) badge.appendChild(srcSvg.cloneNode(true));
+        const lbl = document.createElement('span');
+        const titleKey = provider === 'x' ? 'authSocialTitleX' : provider === 'facebook' ? 'authSocialTitleFacebook' : 'authSocialTitleGoogle';
+        lbl.textContent = this.t(titleKey);
+        badge.appendChild(lbl);
+      }
+
+      const idLabel = document.getElementById('lbl-social-id');
+      const idInput = document.getElementById('social-id-input');
+      if (idLabel && idInput) {
+        if (provider === 'x') {
+          idLabel.textContent = this.t('authSocialIdLabelX');
+          idInput.placeholder = this.t('authSocialIdPlaceholderX');
+          idInput.setAttribute('autocomplete', 'username');
+          idInput.setAttribute('inputmode', 'text');
+        } else if (provider === 'facebook') {
+          idLabel.textContent = this.t('authSocialIdLabelEmail');
+          idInput.placeholder = this.t('authSocialIdPlaceholderFacebook');
+          idInput.setAttribute('autocomplete', 'email');
+          idInput.setAttribute('inputmode', 'email');
+        } else {
+          idLabel.textContent = this.t('authSocialIdLabelEmail');
+          idInput.placeholder = this.t('authSocialIdPlaceholderGoogle');
+          idInput.setAttribute('autocomplete', 'email');
+          idInput.setAttribute('inputmode', 'email');
+        }
+      }
+
+      const noteEl = document.getElementById('lbl-social-demo-note');
+      if (noteEl) noteEl.textContent = this.t('authSocialDemoNote', { provider: pName });
+      const submitBtn = document.getElementById('btn-social-submit');
+      if (submitBtn) submitBtn.textContent = this.t('authSocialSubmit', { provider: pName });
+
+      const savedWrap = document.getElementById('social-saved-wrap');
+      const savedChips = document.getElementById('social-saved-chips');
+      const savedLbl = document.getElementById('lbl-social-saved');
+      const saved = this.social ? this.social.getSavedSocialAccounts(provider) : [];
+      if (savedWrap && savedChips && savedLbl) {
+        savedChips.innerHTML = '';
+        if (saved.length > 0) {
+          savedWrap.classList.remove('hidden');
+          savedLbl.textContent = this.t('authSocialSavedTitle', { provider: pName });
+          saved.forEach((acc) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'social-saved-chip';
+            chip.textContent = `@${acc.username} (${acc.friendCode || ''})`;
+            chip.addEventListener('click', async () => {
+              chip.disabled = true;
+              try {
+                const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+                const u = await this.social.socialLogin(
+                  provider,
+                  acc.identifier,
+                  acc.username,
+                  this.save.clanName,
+                  this.save.clanEmblem,
+                  totalCrowns
+                );
+                this._socialProvider = null;
+                this.sound.playUpgrade();
+                this._showAuthFeedback(this.t('authSuccessLogin', { user: u.username }), 'ok');
+                this._renderAuthDialog();
+                this._renderHome();
+              } catch (err) {
+                this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+              } finally {
+                chip.disabled = false;
+              }
+            });
+            savedChips.appendChild(chip);
+          });
+        } else {
+          savedWrap.classList.add('hidden');
+        }
+      }
     }
 
     _renderAuthDialog() {
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
       const guestView = document.getElementById('auth-guest-view');
+      const socialView = document.getElementById('auth-social-connect-view');
 
       if (user) {
         profView.classList.remove('hidden');
         guestView.classList.add('hidden');
+        if (socialView) socialView.classList.add('hidden');
         document.getElementById('auth-profile-emblem').textContent = this.save.clanEmblem || '🛡️';
         document.getElementById('auth-profile-name').textContent = this.t('authLoggedAs', { user: user.username });
         const mode = this.social.session ? this.social.session.mode : 'local';
-        const modeKey = mode === 'pi' ? 'authModePi' : mode === 'server' ? 'authModeServer' : 'authModeLocal';
+        const modeMap = {
+          pi: 'authModePi',
+          google: 'authModeGoogle',
+          facebook: 'authModeFacebook',
+          x: 'authModeX',
+          server: 'authModeServer'
+        };
+        const modeKey = modeMap[mode] || 'authModeLocal';
         document.getElementById('auth-profile-mode').textContent = this.t(modeKey);
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
+      } else if (this._socialProvider && socialView) {
+        profView.classList.add('hidden');
+        guestView.classList.add('hidden');
+        socialView.classList.remove('hidden');
+        this._renderSocialConnectView(this._socialProvider);
       } else {
         profView.classList.add('hidden');
         guestView.classList.remove('hidden');
+        if (socialView) socialView.classList.add('hidden');
         this._switchAuthTab(this._activeAuthTab || 'signin');
       }
 

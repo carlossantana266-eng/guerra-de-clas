@@ -11,7 +11,9 @@ const PORT = Number(process.env.PORT || 8787);
 const PI_API_KEY = (process.env.PI_API_KEY || '').trim();
 const PI_VALIDATION_KEY = (process.env.PI_VALIDATION_KEY || '').trim();
 const PI_API_BASE = (process.env.PI_API_BASE || 'https://api.minepi.com').replace(/\/+$/, '');
+const AUTH0_DOMAIN = (process.env.AUTH0_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
+const SOCIAL_PROVIDERS = new Set(['google', 'facebook', 'x']);
 const WEB_DIR = path.resolve(__dirname, '../web');
 const DATA_DIR = path.resolve(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
@@ -215,6 +217,23 @@ function validUsername(name) {
   return /^[\p{L}\p{N}._-]{3,20}$/u.test(name);
 }
 
+function ensureUniqueUsername(social, rawCandidate, excludeUserId) {
+  let base = sanitizeUsername(rawCandidate || '') || 'Guerreiro';
+  if (base.length < 3) base = `${base}_gdc`.slice(0, 20);
+  base = base.slice(0, 16);
+  let candidate = base;
+  let n = 1;
+  while (
+    Object.values(social.users).some(
+      (u) => u.id !== excludeUserId && u.usernameLower === candidate.toLowerCase()
+    )
+  ) {
+    n += 1;
+    candidate = `${base.slice(0, 14)}${n}`;
+  }
+  return candidate;
+}
+
 function publicUser(u, onlineIds) {
   return {
     id: u.id,
@@ -224,6 +243,7 @@ function publicUser(u, onlineIds) {
     clanEmblem: u.clanEmblem || '🛡️',
     crowns: Number(u.crowns || 0),
     isPi: Boolean(u.isPi),
+    provider: u.provider || (u.isPi ? 'pi' : 'password'),
     isBot: Boolean(u.isBot),
     online: Boolean(u.isBot || (onlineIds && onlineIds.has(u.id)))
   };
@@ -438,7 +458,8 @@ const server = http.createServer(async (req, res) => {
         service: 'guerra-de-clas-pi-backend',
         piApiConfigured: Boolean(PI_API_KEY),
         validationKeyConfigured: Boolean(PI_VALIDATION_KEY),
-        features: ['pi-payments', 'auth', 'friends', 'live-chat']
+        auth0Configured: Boolean(AUTH0_DOMAIN),
+        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat']
       });
       return;
     }
@@ -551,6 +572,104 @@ const server = http.createServer(async (req, res) => {
       social.users[piId] = user;
       saveSocial(social);
       const token = signToken({ uid: piId });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/oauth/auth0') {
+      if (!AUTH0_DOMAIN || !/^[a-z0-9.-]+(:\d+)?$/i.test(AUTH0_DOMAIN)) {
+        sendJson(res, 503, { error: 'AUTH0_DOMAIN não configurado no servidor.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      if (!body.accessToken || typeof body.accessToken !== 'string') {
+        sendJson(res, 400, { error: 'accessToken ausente.' });
+        return;
+      }
+      const scheme = AUTH0_DOMAIN.startsWith('127.0.0.1:') ? 'http' : 'https';
+      const uRes = await fetch(`${scheme}://${AUTH0_DOMAIN}/userinfo`, {
+        headers: { Authorization: `Bearer ${body.accessToken}` }
+      });
+      const profile = await uRes.json().catch(() => null);
+      if (!uRes.ok || !profile || !profile.sub) {
+        sendJson(res, 401, { error: 'Token Auth0 inválido ou expirado.' });
+        return;
+      }
+      const sub = String(profile.sub);
+      let provider = SOCIAL_PROVIDERS.has(body.provider) ? body.provider : 'google';
+      if (sub.startsWith('google-oauth2|')) provider = 'google';
+      else if (sub.startsWith('facebook|')) provider = 'facebook';
+      else if (sub.startsWith('twitter|')) provider = 'x';
+
+      const uid = `oa_${provider}_${crypto.createHash('sha1').update(sub).digest('hex').slice(0, 12)}`;
+      const social = readSocial();
+      let user = social.users[uid];
+      const rawName = profile.nickname || profile.preferred_username || profile.name || (profile.email ? String(profile.email).split('@')[0] : provider);
+      if (!user) {
+        const username = ensureUniqueUsername(social, rawName, uid);
+        user = {
+          id: uid,
+          username,
+          usernameLower: username.toLowerCase(),
+          friendCode: makeFriendCode(uid),
+          provider,
+          oauthSub: sub,
+          clanName: typeof body.clanName === 'string' && body.clanName.trim() ? body.clanName.trim().slice(0, 20) : 'Clã Escudo Azul',
+          clanEmblem: typeof body.clanEmblem === 'string' && body.clanEmblem.trim() ? body.clanEmblem.trim().slice(0, 4) : '🛡️',
+          crowns: Number(body.crowns || 0),
+          isPi: false,
+          createdAt: new Date().toISOString()
+        };
+      }
+      social.users[uid] = user;
+      saveSocial(social);
+      const token = signToken({ uid });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/social') {
+      if (process.env.SOCIAL_DEMO_DISABLED === 'true') {
+        sendJson(res, 403, { error: 'Use OAuth oficial para entrar com provedor social.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : '';
+      if (!SOCIAL_PROVIDERS.has(provider)) {
+        sendJson(res, 400, { error: 'Provedor social inválido. Use google, facebook ou x.' });
+        return;
+      }
+      const identifier = typeof body.identifier === 'string' ? body.identifier.trim().slice(0, 80) : '';
+      if (identifier.length < 3) {
+        sendJson(res, 400, { error: 'Informe um e-mail ou @usuário válido (mínimo 3 caracteres).' });
+        return;
+      }
+      const keyHash = crypto.createHash('sha1').update(`${provider}:${identifier.toLowerCase()}`).digest('hex').slice(0, 12);
+      const uid = `soc_${provider}_${keyHash}`;
+      const social = readSocial();
+      let user = social.users[uid];
+      const rawCandidate = (typeof body.displayName === 'string' && body.displayName.trim())
+        ? body.displayName.trim()
+        : (identifier.includes('@') && !identifier.startsWith('@') ? identifier.split('@')[0] : identifier);
+      if (!user) {
+        const username = ensureUniqueUsername(social, rawCandidate, uid);
+        user = {
+          id: uid,
+          username,
+          usernameLower: username.toLowerCase(),
+          friendCode: makeFriendCode(uid),
+          provider,
+          socialHandle: identifier.toLowerCase(),
+          clanName: typeof body.clanName === 'string' && body.clanName.trim() ? body.clanName.trim().slice(0, 20) : 'Clã Escudo Azul',
+          clanEmblem: typeof body.clanEmblem === 'string' && body.clanEmblem.trim() ? body.clanEmblem.trim().slice(0, 4) : '🛡️',
+          crowns: Number(body.crowns || 0),
+          isPi: false,
+          createdAt: new Date().toISOString()
+        };
+      }
+      social.users[uid] = user;
+      saveSocial(social);
+      const token = signToken({ uid });
       sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
       return;
     }

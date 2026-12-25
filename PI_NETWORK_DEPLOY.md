@@ -37,8 +37,10 @@ Você tem duas camadas prontas no repositório:
      - `PORT=8787` *(ou a porta definida pelo provedor)*
      - `PI_API_KEY=` *(chave obtida no Passo 2)*
      - `PI_VALIDATION_KEY=` *(chave de validação obtida no Passo 2)*
+     - `AUTH0_DOMAIN=` *(opcional — domínio do tenant Auth0, ex. `seu-tenant.us.auth0.com`, para OAuth real com Google, Facebook e X)*
      - `CORS_ORIGIN=*` *(ou restrinja para seu domínio)*
 
+> Para habilitar login OAuth oficial com **Google**, **Facebook** e **X (Twitter)**, configure `auth0: { domain, clientId }` em `web/pi-config.js` e `AUTH0_DOMAIN` no servidor (cadastrando a URL do site em *Allowed Callback URLs* e *Allowed Web Origins* no painel do Auth0). Sem Auth0 configurado, os botões funcionam em modo rápido local/servidor no site e no APK.
 > Se preferir manter o site no GitHub Pages e hospedar só a API no Render/Railway, defina `backendUrl: 'https://sua-api.onrender.com'` em `web/pi-config.js` (e continue validando o domínio raiz no Pi Developer Portal).
 
 ---

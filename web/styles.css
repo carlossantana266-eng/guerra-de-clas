@@ -1785,6 +1785,155 @@ kbd {
   padding: 0.35rem 0;
 }
 
+.auth-social-section {
+  margin-top: 0.85rem;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  border-block-end: 1.5px solid #d1be96;
+}
+
+.social-auth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.social-auth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-block-size: 44px;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+  font-weight: 800;
+  border: 2px solid transparent;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.social-auth-btn:hover {
+  filter: brightness(0.97);
+}
+
+.social-auth-btn:active {
+  transform: translateY(1px);
+}
+
+.social-auth-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.social-btn-google {
+  background: #ffffff;
+  color: #1f1f1f;
+  border-color: #c7bba4;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+}
+
+.social-btn-facebook {
+  background: #1877f2;
+  color: #ffffff;
+  border-color: #0e5bc2;
+  box-shadow: 0 2px 0 #0c4a9e;
+}
+
+.social-btn-x {
+  background: #111418;
+  color: #ffffff;
+  border-color: #2f353d;
+  box-shadow: 0 2px 0 #000000;
+}
+
+.auth-social-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.social-connect-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1.5px solid #d1be96;
+}
+
+.btn-social-back {
+  min-block-size: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 10px;
+  background: #efe3c8;
+  border: 1.5px solid #b59d70;
+  color: var(--wood-dark);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.social-connect-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--wood-dark);
+}
+
+.social-connect-badge svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.social-saved-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.social-saved-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.social-saved-chip {
+  min-block-size: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--royal);
+  background: #e7f0ff;
+  color: var(--royal-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.social-mode-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
 .auth-profile-view {
   display: flex;
   flex-direction: column;
