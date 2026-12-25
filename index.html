@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a2a" />
+  <meta name="description" content="Guerra de Clãs — Jogo de estratégia medieval em tempo real. Lidere seu clã, invoque tropas, destrua torres inimigas e conquiste o vale!" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Guerra de Clãs" />
+  <title>Guerra de Clãs — Estratégia Medieval</title>
+  <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ========== TELA INICIAL / MAPA DE CLÃS ========== -->
+    <main id="screen-home" class="screen screen-home" aria-label="Menu principal de Guerra de Clãs">
+      <header class="home-topbar">
+        <button id="btn-open-clan" class="clan-chip" type="button" aria-label="Personalizar meu clã">
+          <span id="home-clan-emblem" class="clan-emblem-sm" aria-hidden="true">🛡️</span>
+          <span class="clan-chip-text">
+            <strong id="home-clan-name">Clã Escudo Azul</strong>
+            <span class="clan-chip-sub">Toque para editar</span>
+          </span>
+        </button>
+
+        <div class="resource-strip" aria-label="Recursos do jogador">
+          <div class="res-pill res-gold" title="Ouro">
+            <svg class="res-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f5c542" stroke="#8c5a0a" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#c98b18" stroke-width="1.5"/><path d="M12 8v8M9.5 10.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.5-2.5.7-2.5 1.7 1 1.7 2.5 1.7 2.5-.7 2.5-1.7" fill="none" stroke="#8c5a0a" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span id="home-gold" class="tabular">150</span>
+          </div>
+          <div class="res-pill res-crowns" title="Coroas conquistadas">
+            <svg class="res-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18L5 7l4.5 4.5L12 5l2.5 6.5L19 7l2 11H3z" fill="#f5c542" stroke="#8c5a0a" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <span id="home-crowns" class="tabular">0</span>
+          </div>
+          <button id="btn-sound-home" class="icon-btn" type="button" aria-label="Alternar som" title="Alternar som">
+            <span id="sound-icon-home" aria-hidden="true">🔊</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="home-hero">
+        <div class="brand-lockup">
+          <img class="brand-icon" src="./icons/icon-192.png" alt="Brasão de Guerra de Clãs" width="96" height="96" />
+          <div class="brand-titles">
+            <h1 class="game-title">Guerra de Clãs</h1>
+            <p class="game-subtitle">Conquiste pontes, derrube fortalezas e domine o vale.</p>
+          </div>
+        </div>
+
+        <div class="rivals-panel" aria-labelledby="rivals-heading">
+          <div class="panel-heading-row">
+            <h2 id="rivals-heading" class="section-heading">Escolha o Clã Rival</h2>
+            <span class="campaign-progress tabular" id="campaign-progress">0 / 9 Coroas</span>
+          </div>
+          <div id="rival-list" class="rival-grid" role="radiogroup" aria-label="Clãs rivais"></div>
+        </div>
+
+        <div class="home-actions">
+          <button id="btn-start-battle" class="btn-primary btn-battle" type="button">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20l5-5M15 9l5-5M14 4h6v6M4 14l6 6M20 20l-5-5M9 9L4 4M10 4H4v6M20 14l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Batalhar</span>
+          </button>
+
+          <div class="home-pi-bar">
+            <button id="btn-pi-auth" class="pi-auth-btn" type="button" aria-label="Entrar com Pi Network">
+              <span class="pi-symbol" aria-hidden="true">π</span>
+              <span id="pi-auth-label">Entrar com Pi Network</span>
+            </button>
+            <span id="pi-mode-pill" class="pi-mode-pill">Demo</span>
+          </div>
+
+          <div class="home-secondary-row home-secondary-3">
+            <button id="btn-open-deck" class="btn-secondary" type="button">
+              <span aria-hidden="true">🃏</span>
+              <span>Cartas</span>
+            </button>
+            <button id="btn-open-shop" class="btn-secondary btn-shop" type="button">
+              <span aria-hidden="true">🛒</span>
+              <span>Loja π</span>
+            </button>
+            <button id="btn-open-help" class="btn-secondary" type="button">
+              <span aria-hidden="true">📜</span>
+              <span>Ajuda</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ========== TELA DE BATALHA ========== -->
+    <section id="screen-battle" class="screen screen-battle hidden" aria-label="Campo de batalha">
+      <div class="battle-stage">
+        <header class="battle-hud-top">
+          <div class="hud-clan hud-enemy">
+            <span id="hud-enemy-emblem" class="hud-emblem" aria-hidden="true">🐺</span>
+            <div class="hud-clan-meta">
+              <strong id="hud-enemy-name">Lobo de Ferro</strong>
+              <span class="hud-crowns" id="hud-enemy-crowns" aria-label="Coroas inimigas">0</span>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div id="hud-timer" class="hud-timer tabular" aria-live="polite">3:00</div>
+            <div id="hud-phase" class="hud-phase" aria-live="polite">Batalha · <span id="hud-score" class="tabular">0×0</span></div>
+          </div>
+
+          <div class="hud-controls">
+            <button id="btn-sound-battle" class="icon-btn icon-btn-sm" type="button" aria-label="Alternar som" title="Som (M)">
+              <span id="sound-icon-battle" aria-hidden="true">🔊</span>
+            </button>
+            <button id="btn-pause" class="icon-btn icon-btn-sm" type="button" aria-label="Pausar jogo" title="Pausar (P)">
+              <span aria-hidden="true">⏸</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="game-canvas" aria-label="Arena de batalha de Guerra de Clãs"></canvas>
+          <div id="arena-banner" class="arena-banner hidden" role="status" aria-live="assertive"></div>
+          <div id="deploy-hint" class="deploy-hint hidden" role="status">Toque na área azul ou solte a carta na arena</div>
+        </div>
+
+        <footer class="battle-hud-bottom" aria-label="Energia e baralho de cartas">
+          <div class="elixir-bar-wrap">
+            <div class="elixir-drop" aria-hidden="true">
+              <span id="elixir-value" class="tabular">5</span>
+            </div>
+            <div class="elixir-track" role="progressbar" aria-label="Energia do clã" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" id="elixir-progress">
+              <div id="elixir-fill" class="elixir-fill" style="width: 50%"></div>
+              <div class="elixir-ticks" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <span id="elixir-rate-badge" class="elixir-rate-badge hidden">2×</span>
+          </div>
+
+          <div class="hand-row">
+            <div class="next-card-box" title="Próxima carta">
+              <span class="next-label">Próx.</span>
+              <div id="next-card-preview" class="next-card-slot"></div>
+            </div>
+            <div id="card-hand" class="card-hand" role="group" aria-label="Cartas disponíveis"></div>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========== DRAG GHOST ========== -->
+  <div id="drag-ghost" class="drag-ghost hidden" aria-hidden="true"></div>
+
+  <!-- ========== DIÁLOGO: CARTAS & MELHORIAS ========== -->
+  <dialog id="dialog-deck" closedby="any" data-light-dismiss aria-labelledby="dialog-deck-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-deck-title">Cartas &amp; Melhorias</h1>
+        <div class="dialog-gold tabular" title="Seu ouro">
+          <span aria-hidden="true">🪙</span>
+          <span id="deck-gold">150</span>
+        </div>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-deck" aria-label="Fechar">✕</button>
+      </header>
+      <p class="dialog-intro">Melhore suas tropas e feitiços com o ouro das batalhas. Cada nível aumenta Vida e Dano em +12%.</p>
+      <div id="deck-grid" class="deck-grid"></div>
+      <footer class="dialog-footer">
+        <button class="btn-primary" type="button" data-close-dialog="dialog-deck">Concluir</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: MEU CLÃ ========== -->
+  <dialog id="dialog-clan" closedby="any" data-light-dismiss aria-labelledby="dialog-clan-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-clan-title">Meu Clã</h1>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-clan" aria-label="Fechar">✕</button>
+      </header>
+      <form id="clan-form" class="clan-form" method="dialog">
+        <label class="field-label" for="clan-name-input">Nome do Clã</label>
+        <input id="clan-name-input" class="text-input" type="text" maxlength="20" required autocomplete="off" />
+
+        <fieldset class="emblem-fieldset">
+          <legend class="field-label">Emblema</legend>
+          <div id="emblem-picker" class="emblem-picker"></div>
+        </fieldset>
+
+        <footer class="dialog-footer">
+          <button class="btn-secondary" type="button" data-close-dialog="dialog-clan">Cancelar</button>
+          <button id="btn-save-clan" class="btn-primary" type="submit" value="save">Salvar Clã</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: COMO JOGAR ========== -->
+  <dialog id="dialog-help" closedby="any" data-light-dismiss aria-labelledby="dialog-help-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-help-title">Como Jogar</h1>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-help" aria-label="Fechar">✕</button>
+      </header>
+      <div class="help-list">
+        <div class="help-item">
+          <span class="help-badge" aria-hidden="true">⚔️</span>
+          <div>
+            <strong>Objetivo</strong>
+            <p>Derrube as Torres de Arqueiros e a Fortaleza Real do clã inimigo antes do tempo acabar. Destruir a Fortaleza dá Vitória Total (3 Coroas) na hora!</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-badge" aria-hidden="true">💧</span>
+          <div>
+            <strong>Energia &amp; Energia 2×</strong>
+            <p>Sua energia recarrega continuamente até 10. No último minuto e na Morte Súbita a recarga dobra para batalhas épicas!</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-badge" aria-hidden="true">👆</span>
+          <div>
+            <strong>Controles</strong>
+            <p>Arraste uma carta para o campo ou toque na carta e depois na arena. No computador, você também pode usar as teclas <kbd>1</kbd>–<kbd>4</kbd>, <kbd>P</kbd> (pausa) e <kbd>M</kbd> (som).</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-badge" aria-hidden="true">🔥</span>
+          <div>
+            <strong>Tropas vs. Feitiços</strong>
+            <p>Tropas entram no seu lado do vale. Feitiços como Bola de Fogo e Saraivada podem ser lançados em qualquer lugar da arena!</p>
+          </div>
+        </div>
+      </div>
+      <footer class="dialog-footer">
+        <button class="btn-primary" type="button" data-close-dialog="dialog-help">Entendi!</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: PAUSA ========== -->
+  <dialog id="dialog-pause" aria-labelledby="dialog-pause-title">
+    <div class="dialog-panel dialog-panel-xs">
+      <header class="dialog-header">
+        <h1 id="dialog-pause-title">Jogo Pausado</h1>
+      </header>
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn-primary" type="button">Continuar Batalha</button>
+        <button id="btn-restart" class="btn-secondary" type="button">Reiniciar</button>
+        <button id="btn-quit" class="btn-secondary btn-danger-soft" type="button">Voltar ao Mapa</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: RESULTADO ========== -->
+  <dialog id="dialog-result" aria-labelledby="dialog-result-title">
+    <div class="dialog-panel dialog-panel-xs result-panel">
+      <div id="result-crowns" class="result-crowns" aria-label="Coroas conquistadas"></div>
+      <h1 id="dialog-result-title" class="result-title">Vitória!</h1>
+      <p id="result-subtitle" class="result-subtitle">Você derrotou o Clã Lobo de Ferro!</p>
+      <div id="result-rewards" class="result-rewards"></div>
+      <div class="pause-actions">
+        <button id="btn-result-next" class="btn-primary" type="button">Jogar Novamente</button>
+        <button id="btn-result-home" class="btn-secondary" type="button">Voltar ao Mapa</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: LOJA DO CLÃ (PI NETWORK) ========== -->
+  <dialog id="dialog-shop" closedby="any" data-light-dismiss aria-labelledby="dialog-shop-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-shop-title">Loja do Clã</h1>
+        <div class="dialog-gold tabular" title="Seu ouro">
+          <span aria-hidden="true">🪙</span>
+          <span id="shop-gold">150</span>
+        </div>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-shop" aria-label="Fechar">✕</button>
+      </header>
+
+      <div class="shop-pi-banner">
+        <div class="shop-pi-meta">
+          <span class="pi-symbol" aria-hidden="true">π</span>
+          <div>
+            <strong id="shop-pi-status">Pi Network</strong>
+            <span id="shop-pi-sub">Conecte sua conta para pagar com Pi.</span>
+          </div>
+        </div>
+        <button id="btn-shop-auth" class="btn-pi-sm" type="button">Conectar</button>
+      </div>
+
+      <div id="shop-boost-bar" class="shop-boost-bar hidden"></div>
+      <div id="shop-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <div id="shop-grid" class="shop-grid"></div>
+
+      <details class="shop-history-box">
+        <summary>Histórico de compras (<span id="shop-history-count">0</span>)</summary>
+        <div id="shop-history-list" class="shop-history-list"></div>
+      </details>
+
+      <footer class="dialog-footer">
+        <button class="btn-primary" type="button" data-close-dialog="dialog-shop">Fechar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <script src="./pi-config.js"></script>
+  <script src="./pi-bridge.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
