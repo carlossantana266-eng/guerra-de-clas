@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=17" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -32,6 +32,10 @@
             <span aria-hidden="true">🌐</span>
             <span id="lang-pill-code">PT</span>
           </button>
+          <div id="res-trophies-pill" class="res-pill res-trophies" title="Troféus">
+            <span aria-hidden="true">🏆</span>
+            <span id="home-trophies" class="tabular">0</span>
+          </div>
           <div id="res-gold-pill" class="res-pill res-gold" title="Ouro">
             <svg class="res-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f5c542" stroke="#8c5a0a" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#c98b18" stroke-width="1.5"/><path d="M12 8v8M9.5 10.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.5-2.5.7-2.5 1.7 1 1.7 2.5 1.7 2.5-.7 2.5-1.7" fill="none" stroke="#8c5a0a" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span id="home-gold" class="tabular">150</span>
@@ -58,16 +62,22 @@
         <div class="rivals-panel" aria-labelledby="rivals-heading">
           <div class="panel-heading-row">
             <h2 id="rivals-heading" class="section-heading">Escolha o Clã Rival</h2>
-            <span class="campaign-progress tabular" id="campaign-progress">0 / 9 Coroas</span>
+            <span class="campaign-progress tabular" id="campaign-progress">0 / 18 Coroas</span>
           </div>
           <div id="rival-list" class="rival-grid" role="radiogroup" aria-labelledby="rivals-heading"></div>
         </div>
 
         <div class="home-actions">
-          <button id="btn-start-battle" class="btn-primary btn-battle" type="button">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20l5-5M15 9l5-5M14 4h6v6M4 14l6 6M20 20l-5-5M9 9L4 4M10 4H4v6M20 14l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span id="lbl-battle-btn">Batalhar</span>
-          </button>
+          <div class="battle-cta-row">
+            <button id="btn-start-battle" class="btn-primary btn-battle" type="button">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20l5-5M15 9l5-5M14 4h6v6M4 14l6 6M20 20l-5-5M9 9L4 4M10 4H4v6M20 14l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span id="lbl-battle-btn">Batalhar</span>
+            </button>
+            <button id="btn-pvp-match" class="btn-pvp-online" type="button">
+              <span aria-hidden="true">⚔️</span>
+              <span id="lbl-pvp-btn">PvP Online</span>
+            </button>
+          </div>
 
           <div id="home-account-row" class="home-account-row">
             <button id="btn-open-auth" class="account-pill-btn" type="button">
@@ -97,7 +107,16 @@
             </button>
           </div>
 
-          <div class="home-secondary-row">
+          <div class="home-secondary-row home-secondary-4">
+            <button id="btn-open-missions" class="btn-secondary btn-has-badge" type="button">
+              <span aria-hidden="true">🎯</span>
+              <span id="lbl-missions-btn">Missões</span>
+              <span id="missions-badge" class="nav-badge hidden tabular">0</span>
+            </button>
+            <button id="btn-open-ranking" class="btn-secondary" type="button">
+              <span aria-hidden="true">🏆</span>
+              <span id="lbl-ranking-btn">Ranking</span>
+            </button>
             <button id="btn-open-friends" class="btn-secondary btn-has-badge" type="button">
               <span aria-hidden="true">👥</span>
               <span id="lbl-friends-btn">Amigos</span>
@@ -227,6 +246,13 @@
         <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-deck" aria-label="Fechar">✕</button>
       </header>
       <p id="deck-intro" class="dialog-intro"></p>
+      <div class="deck-active-box">
+        <div class="deck-active-head">
+          <strong id="lbl-deck-active">Baralho de Batalha (8/8)</strong>
+          <span id="deck-active-hint" class="deck-active-hint">Toque para trocar</span>
+        </div>
+        <div id="deck-active-strip" class="deck-active-strip"></div>
+      </div>
       <div id="deck-grid" class="deck-grid"></div>
       <footer class="dialog-footer">
         <button id="btn-deck-done" class="btn-primary" type="button" data-close-dialog="dialog-deck">Concluir</button>
@@ -694,13 +720,87 @@
     </div>
   </dialog>
 
+  <!-- ========== DIÁLOGO: RANKING GLOBAL DE TROFÉUS ========== -->
+  <dialog id="dialog-ranking" closedby="any" data-light-dismiss aria-labelledby="dialog-ranking-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-ranking-title">Ranking Global</h1>
+        <button id="btn-ranking-refresh" class="btn-mini" type="button">Atualizar</button>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-ranking" aria-label="Fechar">✕</button>
+      </header>
+      <div id="ranking-self-card" class="ranking-self-card"></div>
+      <div id="ranking-list" class="ranking-list"></div>
+      <footer class="dialog-footer">
+        <button id="btn-ranking-close" class="btn-primary" type="button" data-close-dialog="dialog-ranking">Fechar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: MISSÕES DIÁRIAS & BAÚS DE RECOMPENSA ========== -->
+  <dialog id="dialog-missions" closedby="any" data-light-dismiss aria-labelledby="dialog-missions-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-missions-title">Missões &amp; Baús</h1>
+        <div class="dialog-gold tabular">
+          <span aria-hidden="true">🪙</span>
+          <span id="missions-gold">150</span>
+        </div>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-missions" aria-label="Fechar">✕</button>
+      </header>
+      <div id="missions-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+      <section class="friends-section">
+        <h2 id="lbl-chests-section" class="friends-subhead">Baús de Recompensa</h2>
+        <div id="chests-grid" class="chests-grid"></div>
+      </section>
+      <section class="friends-section">
+        <h2 id="lbl-daily-missions" class="friends-subhead">Missões Diárias</h2>
+        <div id="missions-list" class="missions-list"></div>
+      </section>
+      <footer class="dialog-footer">
+        <button id="btn-missions-close" class="btn-primary" type="button" data-close-dialog="dialog-missions">Fechar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: FILA PVP ONLINE ========== -->
+  <dialog id="dialog-pvp-wait" aria-labelledby="dialog-pvp-wait-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-pvp-wait-title">Duelo PvP Online</h1>
+        <button id="btn-pvp-wait-close" class="icon-btn icon-btn-sm" type="button" aria-label="Cancelar">✕</button>
+      </header>
+      <div class="pvp-wait-body">
+        <div class="pvp-pulse" aria-hidden="true">⚔️</div>
+        <p id="pvp-wait-status" class="dialog-intro"></p>
+      </div>
+      <footer class="dialog-footer">
+        <button id="btn-pvp-bot-fallback" class="btn-secondary hidden" type="button">Enfrentar Mestre da Arena</button>
+        <button id="btn-pvp-cancel" class="btn-primary" type="button">Cancelar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: CONVITE PVP RECEBIDO ========== -->
+  <dialog id="dialog-pvp-invite" aria-labelledby="dialog-pvp-invite-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-pvp-invite-title">Desafio PvP!</h1>
+      </header>
+      <p id="pvp-invite-text" class="dialog-intro"></p>
+      <footer class="dialog-footer">
+        <button id="btn-pvp-decline" class="btn-secondary" type="button">Recusar</button>
+        <button id="btn-pvp-accept" class="btn-primary" type="button">Aceitar Duelo</button>
+      </footer>
+    </div>
+  </dialog>
+
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script src="./i18n.js?v=17"></script>
-  <script src="./pi-config.js?v=17"></script>
-  <script src="./pi-bridge.js?v=17"></script>
-  <script src="./social.js?v=17"></script>
-  <script src="./audio.js?v=17"></script>
-  <script src="./game.js?v=17"></script>
+  <script src="./i18n.js?v=18"></script>
+  <script src="./pi-config.js?v=18"></script>
+  <script src="./pi-bridge.js?v=18"></script>
+  <script src="./social.js?v=18"></script>
+  <script src="./audio.js?v=18"></script>
+  <script src="./game.js?v=18"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })

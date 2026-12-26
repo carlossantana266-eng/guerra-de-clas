@@ -182,6 +182,8 @@ function ensureStores() {
           clanName: 'Escudo Solar',
           clanEmblem: '⚔️',
           crowns: 7,
+          trophies: 980,
+          wins: 29,
           isPi: false,
           isBot: true,
           createdAt: new Date().toISOString()
@@ -194,6 +196,8 @@ function ensureStores() {
           clanName: 'Guardiões Pi',
           clanEmblem: '👑',
           crowns: 9,
+          trophies: 1450,
+          wins: 42,
           isPi: true,
           isBot: true,
           createdAt: new Date().toISOString()
@@ -206,6 +210,8 @@ function ensureStores() {
           clanName: 'Távola Real',
           clanEmblem: '🦁',
           crowns: 5,
+          trophies: 720,
+          wins: 19,
           isPi: false,
           isBot: true,
           createdAt: new Date().toISOString()
@@ -378,6 +384,22 @@ function adminGrantsPayload() {
   };
 }
 
+function defaultUserTrophies(u) {
+  if (typeof u.trophies === 'number' && Number.isFinite(u.trophies)) return Math.max(0, Math.floor(u.trophies));
+  if (u.id === 'npc_mestrepi') return 1450;
+  if (u.id === 'npc_valquiria') return 980;
+  if (u.id === 'npc_reiarthur') return 720;
+  return Math.max(0, Number(u.crowns || 0) * 60);
+}
+
+function defaultUserWins(u) {
+  if (typeof u.wins === 'number' && Number.isFinite(u.wins)) return Math.max(0, Math.floor(u.wins));
+  if (u.id === 'npc_mestrepi') return 42;
+  if (u.id === 'npc_valquiria') return 29;
+  if (u.id === 'npc_reiarthur') return 19;
+  return 0;
+}
+
 function publicUser(u, onlineIds, includeAdminDetails = false) {
   const isAdmin = includeAdminDetails ? isUserAdmin(u) : false;
   const base = {
@@ -387,6 +409,9 @@ function publicUser(u, onlineIds, includeAdminDetails = false) {
     clanName: u.clanName || 'Clã Escudo Azul',
     clanEmblem: u.clanEmblem || '🛡️',
     crowns: Number(u.crowns || 0),
+    trophies: defaultUserTrophies(u),
+    wins: defaultUserWins(u),
+    deck: Array.isArray(u.deck) && u.deck.length ? u.deck.slice(0, 8) : undefined,
     isPi: Boolean(u.isPi),
     provider: u.provider || (u.isPi ? 'pi' : 'password'),
     isBot: Boolean(u.isBot),
@@ -419,9 +444,45 @@ function publicUser(u, onlineIds, includeAdminDetails = false) {
   return base;
 }
 
-// SSE Live Clients & Rate Limiting
+// SSE Live Clients, Rate Limiting & Online PvP State
 const sseClients = new Set(); // { res, userId, clanName }
 const chatRateMap = new Map();
+const pvpQueue = new Map(); // userId -> { userId, username, clanName, clanEmblem, trophies, deck, joinedAt }
+const activeDuels = new Map(); // duelId -> { id, p1, p2, status, seed, createdAt, settled }
+
+function sanitizeDuelDeck(rawDeck) {
+  const valid = ['guerreiro', 'arqueira', 'cavaleiro', 'mago', 'gigante', 'barbaros', 'bolafogo', 'saraivada', 'valquiria', 'curandeira', 'golem', 'canhao', 'torre_inferno', 'furia'];
+  if (!Array.isArray(rawDeck)) return ['guerreiro', 'arqueira', 'cavaleiro', 'mago', 'gigante', 'barbaros', 'bolafogo', 'saraivada'];
+  const cleaned = rawDeck.map((x) => String(x || '').trim()).filter((x) => valid.includes(x)).slice(0, 8);
+  return cleaned.length ? cleaned : ['guerreiro', 'arqueira', 'cavaleiro', 'mago', 'gigante', 'barbaros', 'bolafogo', 'saraivada'];
+}
+
+function cleanupPvpState() {
+  const now = Date.now();
+  for (const [uid, entry] of pvpQueue.entries()) {
+    if (now - entry.joinedAt > 90000) pvpQueue.delete(uid);
+  }
+  for (const [did, duel] of activeDuels.entries()) {
+    if (now - duel.createdAt > 15 * 60 * 1000) activeDuels.delete(did);
+  }
+}
+
+function buildDuelStartPayload(duel, selfId, opponentMeta) {
+  return {
+    duelId: duel.id,
+    seed: duel.seed,
+    isHost: selfId === duel.p1.userId,
+    matchRoom: `duel_${duel.id}`,
+    opponent: {
+      id: opponentMeta.userId,
+      username: opponentMeta.username,
+      clanName: opponentMeta.clanName,
+      clanEmblem: opponentMeta.clanEmblem,
+      trophies: opponentMeta.trophies || 0,
+      deck: opponentMeta.deck || []
+    }
+  };
+}
 
 function getOnlineUserIds() {
   const ids = new Set();
@@ -1252,7 +1313,7 @@ const server = http.createServer(async (req, res) => {
         adminConfigured: parseAdminUsersSet(process.env.ADMIN_USERS).size > 0,
         pagbankConfigured: Boolean(pbCfg.token),
         pagbankEnv: pbCfg.env,
-        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'match-chat', 'webrtc-voice', 'moderation', 'admin-grant', 'apk-pagbank']
+        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'match-chat', 'webrtc-voice', 'moderation', 'admin-grant', 'apk-pagbank', 'ranking', 'pvp-duel']
       });
       return;
     }
@@ -1621,9 +1682,51 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.crowns === 'number' && Number.isFinite(body.crowns) && body.crowns >= 0) {
         ctx.user.crowns = Math.max(ctx.user.crowns || 0, Math.floor(body.crowns));
       }
+      if (typeof body.trophies === 'number' && Number.isFinite(body.trophies) && body.trophies >= 0) {
+        ctx.user.trophies = Math.min(99999, Math.max(defaultUserTrophies(ctx.user), Math.floor(body.trophies)));
+      }
+      if (typeof body.wins === 'number' && Number.isFinite(body.wins) && body.wins >= 0) {
+        ctx.user.wins = Math.min(99999, Math.max(defaultUserWins(ctx.user), Math.floor(body.wins)));
+      }
+      if (Array.isArray(body.deck) && body.deck.length) {
+        ctx.user.deck = sanitizeDuelDeck(body.deck);
+      }
       ctx.social.users[ctx.user.id] = ctx.user;
       saveSocial(ctx.social);
       sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds(), true) });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/ranking') {
+      const session = getAuthSession(req);
+      const social = readSocial();
+      const online = getOnlineUserIds();
+      const rows = Object.values(social.users || {}).map((u) => ({
+        id: u.id,
+        username: u.username,
+        clanName: u.clanName || 'Clã Escudo Azul',
+        clanEmblem: u.clanEmblem || '🛡️',
+        trophies: defaultUserTrophies(u),
+        crowns: Number(u.crowns || 0),
+        wins: defaultUserWins(u),
+        isPi: Boolean(u.isPi),
+        isBot: Boolean(u.isBot),
+        online: Boolean(u.isBot || online.has(u.id))
+      }));
+      rows.sort((a, b) => (
+        b.trophies - a.trophies ||
+        b.crowns - a.crowns ||
+        b.wins - a.wins ||
+        String(a.username || '').localeCompare(String(b.username || ''))
+      ));
+      const ranked = rows.map((r, i) => ({ ...r, rank: i + 1 }));
+      const self = session ? (ranked.find((r) => r.id === session.uid) || null) : null;
+      sendJson(res, 200, {
+        ok: true,
+        total: ranked.length,
+        leaderboard: ranked.slice(0, 50),
+        self
+      });
       return;
     }
 
@@ -1781,6 +1884,254 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ========== REAL-TIME ONLINE PVP DUELS (SSE + REST) ==========
+    if (req.method === 'POST' && pathname === '/api/duel/queue') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      cleanupPvpState();
+      const body = await readJsonBody(req);
+      const action = String(body.action || 'join').trim().toLowerCase();
+      if (action === 'leave' || action === 'cancel') {
+        pvpQueue.delete(ctx.user.id);
+        sendJson(res, 200, { ok: true, queued: false, queueSize: pvpQueue.size });
+        return;
+      }
+
+      const selfEntry = {
+        userId: ctx.user.id,
+        username: ctx.user.username,
+        clanName: ctx.user.clanName || 'Clã Escudo Azul',
+        clanEmblem: ctx.user.clanEmblem || '🛡️',
+        trophies: defaultUserTrophies(ctx.user),
+        deck: sanitizeDuelDeck(body.deck || ctx.user.deck),
+        joinedAt: Date.now()
+      };
+
+      const online = getOnlineUserIds();
+      let matchEntry = null;
+      for (const candidate of pvpQueue.values()) {
+        if (candidate.userId === ctx.user.id) continue;
+        if (online.has(candidate.userId) || Date.now() - candidate.joinedAt < 45000) {
+          matchEntry = candidate;
+          break;
+        }
+      }
+
+      if (matchEntry) {
+        pvpQueue.delete(matchEntry.userId);
+        pvpQueue.delete(ctx.user.id);
+        const duelId = `duel_${crypto.randomBytes(6).toString('hex')}`;
+        const duel = {
+          id: duelId,
+          p1: matchEntry,
+          p2: selfEntry,
+          status: 'active',
+          seed: Math.floor(Math.random() * 1000000000),
+          createdAt: Date.now(),
+          settled: false
+        };
+        activeDuels.set(duelId, duel);
+        const payloadForP1 = buildDuelStartPayload(duel, matchEntry.userId, selfEntry);
+        const payloadForP2 = buildDuelStartPayload(duel, selfEntry.userId, matchEntry);
+        notifyUsers([matchEntry.userId], 'duel_start', payloadForP1);
+        notifyUsers([selfEntry.userId], 'duel_start', payloadForP2);
+        sendJson(res, 200, { ok: true, matched: true, duel: payloadForP2 });
+        return;
+      }
+
+      pvpQueue.set(ctx.user.id, selfEntry);
+      sendJson(res, 200, { ok: true, matched: false, queued: true, queueSize: pvpQueue.size });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/duel/invite') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      cleanupPvpState();
+      const body = await readJsonBody(req);
+      const targetId = String(body.toUserId || body.targetId || '').trim();
+      if (!targetId || targetId === ctx.user.id) {
+        sendJson(res, 400, { error: 'Adversário inválido.' });
+        return;
+      }
+      const target = ctx.social.users[targetId];
+      if (!target) {
+        sendJson(res, 404, { error: 'Jogador não encontrado.' });
+        return;
+      }
+      const online = getOnlineUserIds();
+      if (target.isBot) {
+        sendJson(res, 200, { ok: true, isBot: true, opponent: publicUser(target, online) });
+        return;
+      }
+      const duelId = `duel_${crypto.randomBytes(6).toString('hex')}`;
+      const p1 = {
+        userId: ctx.user.id,
+        username: ctx.user.username,
+        clanName: ctx.user.clanName || 'Clã Escudo Azul',
+        clanEmblem: ctx.user.clanEmblem || '🛡️',
+        trophies: defaultUserTrophies(ctx.user),
+        deck: sanitizeDuelDeck(body.deck || ctx.user.deck),
+        joinedAt: Date.now()
+      };
+      const p2 = {
+        userId: target.id,
+        username: target.username,
+        clanName: target.clanName || 'Clã Escudo Azul',
+        clanEmblem: target.clanEmblem || '🛡️',
+        trophies: defaultUserTrophies(target),
+        deck: sanitizeDuelDeck(target.deck),
+        joinedAt: Date.now()
+      };
+      const duel = {
+        id: duelId,
+        p1,
+        p2,
+        status: 'invited',
+        seed: Math.floor(Math.random() * 1000000000),
+        createdAt: Date.now(),
+        settled: false
+      };
+      activeDuels.set(duelId, duel);
+      notifyUsers([target.id], 'duel_invite', {
+        duelId,
+        from: publicUser(ctx.user, online),
+        createdAt: duel.createdAt
+      });
+      sendJson(res, 200, { ok: true, pending: true, duelId, online: online.has(target.id) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/duel/respond') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const body = await readJsonBody(req);
+      const duelId = String(body.duelId || '').trim();
+      const accept = Boolean(body.accept);
+      const duel = activeDuels.get(duelId);
+      if (!duel || (duel.p2.userId !== ctx.user.id && duel.p1.userId !== ctx.user.id)) {
+        sendJson(res, 404, { error: 'Convite de duelo expirado ou inválido.' });
+        return;
+      }
+      if (!accept) {
+        activeDuels.delete(duelId);
+        const otherId = ctx.user.id === duel.p1.userId ? duel.p2.userId : duel.p1.userId;
+        notifyUsers([otherId], 'duel_declined', { duelId, by: ctx.user.username });
+        sendJson(res, 200, { ok: true, accepted: false });
+        return;
+      }
+      if (ctx.user.id === duel.p2.userId) {
+        duel.p2.deck = sanitizeDuelDeck(body.deck || ctx.user.deck);
+      }
+      duel.status = 'active';
+      const p1Payload = buildDuelStartPayload(duel, duel.p1.userId, duel.p2);
+      const p2Payload = buildDuelStartPayload(duel, duel.p2.userId, duel.p1);
+      notifyUsers([duel.p1.userId], 'duel_start', p1Payload);
+      notifyUsers([duel.p2.userId], 'duel_start', p2Payload);
+      sendJson(res, 200, { ok: true, accepted: true, duel: ctx.user.id === duel.p1.userId ? p1Payload : p2Payload });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/duel/action') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const body = await readJsonBody(req);
+      const duelId = String(body.duelId || '').trim();
+      const duel = activeDuels.get(duelId);
+      if (!duel || duel.status !== 'active') {
+        sendJson(res, 404, { error: 'Duelo PvP não encontrado ou encerrado.' });
+        return;
+      }
+      const isP1 = ctx.user.id === duel.p1.userId;
+      const isP2 = ctx.user.id === duel.p2.userId;
+      if (!isP1 && !isP2) {
+        sendJson(res, 403, { error: 'Você não participa deste duelo.' });
+        return;
+      }
+      const opponentId = isP1 ? duel.p2.userId : duel.p1.userId;
+      const packet = {
+        duelId,
+        fromId: ctx.user.id,
+        type: String(body.type || 'cast').slice(0, 24),
+        cardId: typeof body.cardId === 'string' ? body.cardId.slice(0, 32) : undefined,
+        lvl: Math.max(1, Math.min(50, Math.floor(Number(body.lvl || 1)))),
+        stars: Math.max(0, Math.min(3, Math.floor(Number(body.stars || 0)))),
+        wx: Number.isFinite(Number(body.wx)) ? Math.max(0, Math.min(18, Number(body.wx))) : 9,
+        wy: Number.isFinite(Number(body.wy)) ? Math.max(0, Math.min(30, Number(body.wy))) : 20,
+        seq: Math.floor(Number(body.seq || 0)),
+        pCrowns: body.pCrowns != null ? Math.max(0, Math.min(3, Math.floor(Number(body.pCrowns)))) : undefined,
+        eCrowns: body.eCrowns != null ? Math.max(0, Math.min(3, Math.floor(Number(body.eCrowns)))) : undefined,
+        ts: Date.now()
+      };
+      notifyUsers([opponentId], 'duel_action', packet);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/duel/finish') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const body = await readJsonBody(req);
+      const duelId = String(body.duelId || '').trim();
+      const duel = activeDuels.get(duelId);
+      if (!duel) {
+        sendJson(res, 200, { ok: true, alreadyClosed: true, user: publicUser(ctx.user, getOnlineUserIds(), true) });
+        return;
+      }
+      const isP1 = ctx.user.id === duel.p1.userId;
+      const isP2 = ctx.user.id === duel.p2.userId;
+      if (!isP1 && !isP2) {
+        sendJson(res, 403, { error: 'Participação inválida.' });
+        return;
+      }
+      const opponentId = isP1 ? duel.p2.userId : duel.p1.userId;
+      const forfeit = Boolean(body.forfeit);
+      const myCrowns = forfeit ? 0 : Math.max(0, Math.min(3, Math.floor(Number(body.myCrowns || 0))));
+      const enemyCrowns = forfeit ? 3 : Math.max(0, Math.min(3, Math.floor(Number(body.enemyCrowns || 0))));
+
+      let trophyDelta = 0;
+      if (!duel.settled) {
+        duel.settled = true;
+        duel.status = 'ended';
+        const social = ctx.social;
+        const selfU = social.users[ctx.user.id];
+        const oppU = social.users[opponentId];
+        if (forfeit || enemyCrowns > myCrowns) {
+          trophyDelta = -12;
+          if (selfU) selfU.trophies = Math.max(0, defaultUserTrophies(selfU) - 12);
+          if (oppU) {
+            oppU.trophies = Math.min(99999, defaultUserTrophies(oppU) + 30);
+            oppU.wins = defaultUserWins(oppU) + 1;
+          }
+        } else if (myCrowns > enemyCrowns) {
+          trophyDelta = 30;
+          if (selfU) {
+            selfU.trophies = Math.min(99999, defaultUserTrophies(selfU) + 30);
+            selfU.wins = defaultUserWins(selfU) + 1;
+          }
+          if (oppU) oppU.trophies = Math.max(0, defaultUserTrophies(oppU) - 12);
+        } else {
+          trophyDelta = 5;
+          if (selfU) selfU.trophies = Math.min(99999, defaultUserTrophies(selfU) + 5);
+          if (oppU) oppU.trophies = Math.min(99999, defaultUserTrophies(oppU) + 5);
+        }
+        saveSocial(social);
+        notifyUsers([opponentId], 'duel_finish', {
+          duelId,
+          forfeitBy: forfeit ? ctx.user.id : null,
+          opponentCrowns: myCrowns,
+          yourCrowns: enemyCrowns,
+          ts: Date.now()
+        });
+      }
+      sendJson(res, 200, {
+        ok: true,
+        trophyDelta,
+        user: publicUser(ctx.social.users[ctx.user.id] || ctx.user, getOnlineUserIds(), true)
+      });
+      return;
+    }
+
     // ========== LIVE CHAT (SSE + REST) ==========
     if (req.method === 'GET' && pathname === '/api/chat/stream') {
       const token = url.searchParams.get('token') || '';
@@ -1823,6 +2174,9 @@ const server = http.createServer(async (req, res) => {
 
       req.on('close', () => {
         sseClients.delete(client);
+        if (client.userId && !getOnlineUserIds().has(client.userId)) {
+          pvpQueue.delete(client.userId);
+        }
         broadcastPresence();
       });
       return;
