@@ -6,6 +6,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { ModerationStore } = require('./moderation');
 
 const PORT = Number(process.env.PORT || 8787);
 const PI_API_KEY = (process.env.PI_API_KEY || '').trim();
@@ -29,7 +30,70 @@ const WEB_DIR = path.resolve(__dirname, '../web');
 const DATA_DIR = path.resolve(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const SOCIAL_FILE = path.join(DATA_DIR, 'social.json');
+const MODERATION_FILE = path.join(DATA_DIR, 'moderation.json');
 const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
+const modStore = new ModerationStore(MODERATION_FILE);
+
+function cleanMatchRoom(raw) {
+  const clean = String(raw || 'arena_geral')
+    .trim()
+    .toLowerCase()
+    .replace(/^match:/, '')
+    .replace(/[^a-z0-9_:-]/g, '')
+    .slice(0, 48);
+  return clean || 'arena_geral';
+}
+
+function subjectForRequest(user, req, fallbackName) {
+  if (user) {
+    return { userId: user.id, username: user.username };
+  }
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'anon').toString().split(',')[0].trim();
+  const hash = crypto.createHash('sha1').update(ip).digest('hex').slice(0, 10);
+  const name = sanitizeUsername(fallbackName || '') || `Convidado_${hash.slice(0, 4)}`;
+  return { userId: `guest_${hash}`, username: name };
+}
+
+function formatModerationRemaining(ms) {
+  const totalSec = Math.max(1, Math.ceil(Number(ms || 0) / 1000));
+  if (totalSec >= 3600) {
+    const h = Math.ceil(totalSec / 3600);
+    return `${h}h`;
+  }
+  const m = Math.max(1, Math.ceil(totalSec / 60));
+  return `${m} min`;
+}
+
+function moderationErrorText(modRes, forVoice = false) {
+  const st = (modRes && modRes.status) || modRes || {};
+  if (modRes && !modRes.preBlocked) {
+    if (modRes.action === 'warn') {
+      return `⚠️ Aviso (1ª infração): Mensagem bloqueada por violar as regras (${modRes.reason || 'conduta'}). Nova infração silencia por 15 min.`;
+    }
+    if (modRes.action === 'mute_15m') {
+      return '🔇 Você foi silenciado no chat por 15 minutos (2ª infração).';
+    }
+    if (modRes.action === 'block_24h') {
+      return '🚫 3ª infração: Você foi bloqueado do chat e da voz por 24 horas.';
+    }
+    if (modRes.action === 'ban_permanent') {
+      return '⛔ Banimento permanente do chat e da voz por discurso de ódio/racismo (3ª infração).';
+    }
+  }
+  if (st.permanentBan) {
+    return '⛔ Sua conta está banida permanentemente do chat de texto e de voz.';
+  }
+  if (st.autoSuspended) {
+    return '🚨 Uso de chat e voz suspenso automaticamente após denúncias de jogadores, aguardando revisão de um administrador.';
+  }
+  if (st.restriction === 'block_24h') {
+    return `🚫 Você está bloqueado do chat e da voz (${formatModerationRemaining(st.remainingMs)} restantes).`;
+  }
+  if (st.restriction === 'mute_15m' && !forVoice) {
+    return `🔇 Você está silenciado no chat (${formatModerationRemaining(st.remainingMs)} restantes).`;
+  }
+  return '🚫 Ação bloqueada pela moderação.';
+}
 
 // Fonte única da verdade para validação de preços no servidor
 const CATALOG = {
@@ -329,6 +393,10 @@ function broadcastChatMessage(msg, social) {
       if (client.clanKey && `clan:${client.clanKey}` === msg.channel) {
         sendSseEvent(client.res, 'message', msg);
       }
+    } else if (msg.channel.startsWith('match:')) {
+      if (`match:${client.matchKey || 'arena_geral'}` === msg.channel) {
+        sendSseEvent(client.res, 'message', msg);
+      }
     } else if (msg.channel.startsWith('dm:')) {
       const parts = msg.channel.split(':');
       if (client.userId && (client.userId === parts[1] || client.userId === parts[2])) {
@@ -338,10 +406,23 @@ function broadcastChatMessage(msg, social) {
   }
 }
 
+function broadcastRtcSignal(packet, senderKey) {
+  let delivered = 0;
+  for (const client of sseClients) {
+    const cid = client.subjectKey || client.userId;
+    if (cid && cid === senderKey) continue;
+    if (packet.toUserId && client.userId !== packet.toUserId && client.subjectKey !== packet.toUserId) continue;
+    if (!packet.toUserId && (client.matchKey || 'arena_geral') !== packet.room) continue;
+    sendSseEvent(client.res, 'rtc_signal', packet);
+    delivered += 1;
+  }
+  return delivered;
+}
+
 function notifyUsers(userIds, event, payload) {
   const targets = new Set(userIds.filter(Boolean));
   for (const client of sseClients) {
-    if (client.userId && targets.has(client.userId)) {
+    if ((client.userId && targets.has(client.userId)) || (client.subjectKey && targets.has(client.subjectKey))) {
       sendSseEvent(client.res, event, payload);
     }
   }
@@ -889,7 +970,7 @@ const server = http.createServer(async (req, res) => {
         validationKeyConfigured: Boolean(PI_VALIDATION_KEY),
         auth0Configured: Boolean(AUTH0_DOMAIN),
         adminConfigured: ADMIN_USERS_SET.size > 0,
-        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'admin-grant']
+        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'match-chat', 'webrtc-voice', 'moderation', 'admin-grant']
       });
       return;
     }
@@ -1153,7 +1234,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/auth/me') {
       const ctx = requireAuthUser(req, res);
       if (!ctx) return;
-      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds(), true) });
+      sendJson(res, 200, {
+        ok: true,
+        user: publicUser(ctx.user, getOnlineUserIds(), true),
+        moderation: modStore.getSubjectStatus({ userId: ctx.user.id, username: ctx.user.username })
+      });
       return;
     }
 
@@ -1335,9 +1420,11 @@ const server = http.createServer(async (req, res) => {
       const token = url.searchParams.get('token') || '';
       const session = verifyToken(token);
       const clanParam = (url.searchParams.get('clan') || '').trim().toLowerCase().slice(0, 24);
+      const matchParam = cleanMatchRoom(url.searchParams.get('match') || 'arena_geral');
       const social = readSocial();
       const user = session ? social.users[session.uid] : null;
       const clanKey = (user && user.clanName ? user.clanName.toLowerCase() : clanParam) || '';
+      const subj = subjectForRequest(user, req, url.searchParams.get('name') || '');
 
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
@@ -1347,12 +1434,21 @@ const server = http.createServer(async (req, res) => {
         'X-Accel-Buffering': 'no'
       });
 
-      const client = { res, userId: user ? user.id : null, clanKey };
+      const client = {
+        res,
+        userId: user ? user.id : null,
+        subjectKey: subj.userId,
+        username: user ? user.username : subj.username,
+        clanKey,
+        matchKey: matchParam
+      };
       sseClients.add(client);
       sendSseEvent(res, 'hello', {
         online: sseClients.size,
         authenticated: Boolean(user),
-        userId: client.userId
+        userId: client.userId,
+        subjectKey: client.subjectKey,
+        moderation: modStore.getSubjectStatus(subj)
       });
       broadcastPresence();
 
@@ -1375,6 +1471,15 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, { channel: chan, messages: msgs, online: Math.max(1, sseClients.size) });
         return;
       }
+      if (rawChannel.startsWith('match:') || rawChannel === 'match') {
+        const room = rawChannel.startsWith('match:')
+          ? cleanMatchRoom(rawChannel.slice(6))
+          : cleanMatchRoom(url.searchParams.get('match') || 'arena_geral');
+        const chan = `match:${room}`;
+        const msgs = social.messages.filter((m) => m.channel === chan).slice(-60);
+        sendJson(res, 200, { channel: chan, messages: msgs, online: Math.max(1, sseClients.size) });
+        return;
+      }
       const chan = rawChannel === 'clan'
         ? `clan:${((url.searchParams.get('clan') || 'geral').trim().toLowerCase().slice(0, 24))}`
         : 'global';
@@ -1388,14 +1493,8 @@ const server = http.createServer(async (req, res) => {
       const session = getAuthSession(req);
       const social = readSocial();
       const user = session ? social.users[session.uid] : null;
-      const rateKey = user ? user.id : (req.socket.remoteAddress || 'anon');
+      const subj = subjectForRequest(user, req, body.senderName);
       const now = Date.now();
-      const lastSent = chatRateMap.get(rateKey) || 0;
-      if (now - lastSent < 650) {
-        sendJson(res, 429, { error: 'Aguarde um instante antes de enviar outra mensagem.' });
-        return;
-      }
-      chatRateMap.set(rateKey, now);
 
       const text = typeof body.text === 'string' ? body.text.trim().slice(0, 240) : '';
       if (!text) {
@@ -1409,6 +1508,11 @@ const server = http.createServer(async (req, res) => {
         const cName = (user && user.clanName ? user.clanName : (typeof body.clanName === 'string' ? body.clanName : 'geral'))
           .trim().toLowerCase().slice(0, 24);
         channel = `clan:${cName || 'geral'}`;
+      } else if (reqChan === 'match' || reqChan.startsWith('match:')) {
+        const room = reqChan.startsWith('match:')
+          ? cleanMatchRoom(reqChan.slice(6))
+          : cleanMatchRoom(body.matchRoom || 'arena_geral');
+        channel = `match:${room}`;
       } else if (reqChan.startsWith('dm:')) {
         if (!user) {
           sendJson(res, 401, { error: 'Faça login para enviar mensagens privadas.' });
@@ -1421,6 +1525,26 @@ const server = http.createServer(async (req, res) => {
         }
         channel = dmChannelId(user.id, toId);
       }
+
+      // Moderação rigorosa no servidor ANTES do rate-limit e ANTES de retransmitir/salvar
+      const modEval = modStore.evaluateOutgoingChat(subj, text, channel, now);
+      if (!modEval.allowed) {
+        const st = modEval.status || {};
+        if (st.userId || (user && user.id)) {
+          notifyUsers([st.userId || user.id], 'moderation_update', { moderation: st });
+        }
+        const errMsg = moderationErrorText(modEval);
+        sendJson(res, modEval.httpStatus || 403, { error: errMsg, moderation: modEval });
+        return;
+      }
+
+      const rateKey = user ? user.id : (req.socket.remoteAddress || 'anon');
+      const lastSent = chatRateMap.get(rateKey) || 0;
+      if (now - lastSent < 650) {
+        sendJson(res, 429, { error: 'Aguarde um instante antes de enviar outra mensagem.' });
+        return;
+      }
+      chatRateMap.set(rateKey, now);
 
       const senderName = user
         ? user.username
@@ -1477,6 +1601,158 @@ const server = http.createServer(async (req, res) => {
       }
 
       sendJson(res, 201, { ok: true, message: msg });
+      return;
+    }
+
+    // ========== WEBRTC VOICE SIGNALING & MODERATION ==========
+    if (req.method === 'POST' && pathname === '/api/rtc/signal') {
+      const body = await readJsonBody(req);
+      const session = getAuthSession(req);
+      const social = readSocial();
+      const user = session ? social.users[session.uid] : null;
+      const subj = subjectForRequest(user, req, body.senderName);
+      const status = modStore.getSubjectStatus(subj);
+
+      if (!status.canVoice) {
+        sendJson(res, 403, {
+          error: moderationErrorText({ preBlocked: true, status }, true),
+          moderation: { preBlocked: true, status }
+        });
+        return;
+      }
+
+      const signalType = typeof body.signalType === 'string' ? body.signalType.trim() : '';
+      if (!new Set(['join', 'leave', 'offer', 'answer', 'candidate']).has(signalType)) {
+        sendJson(res, 400, { error: 'Sinal WebRTC inválido.' });
+        return;
+      }
+
+      const room = cleanMatchRoom(body.room || 'arena_geral');
+      const packet = {
+        id: `rtc_${crypto.randomBytes(6).toString('hex')}`,
+        room,
+        signalType,
+        fromId: subj.userId,
+        fromName: subj.username,
+        toUserId: typeof body.toUserId === 'string' ? body.toUserId.slice(0, 80) : null,
+        payload: body.payload && typeof body.payload === 'object' ? body.payload : null,
+        ts: Date.now()
+      };
+
+      const peersReached = broadcastRtcSignal(packet, subj.userId);
+      sendJson(res, 200, { ok: true, peersReached, room });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/moderation/status') {
+      const session = getAuthSession(req);
+      const social = readSocial();
+      const user = session ? social.users[session.uid] : null;
+      const subj = subjectForRequest(user, req, url.searchParams.get('name') || '');
+      sendJson(res, 200, { ok: true, moderation: modStore.getSubjectStatus(subj) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/moderation/report') {
+      const body = await readJsonBody(req);
+      const session = getAuthSession(req);
+      const social = readSocial();
+      const reporterUser = session ? social.users[session.uid] : null;
+      const reporterSubj = subjectForRequest(reporterUser, req, body.reporterName);
+
+      const rawTarget = typeof body.targetUsername === 'string' ? body.targetUsername.trim() : '';
+      const cleanTarget = rawTarget.replace(/^@+/, '');
+      if (!cleanTarget || cleanTarget.length < 2) {
+        sendJson(res, 400, { error: 'Informe o @username do jogador denunciado.' });
+        return;
+      }
+
+      const targetUser = Object.values(social.users).find(
+        (u) => u && (u.usernameLower === cleanTarget.toLowerCase() || (body.targetId && u.id === body.targetId))
+      );
+
+      if (targetUser && targetUser.id === reporterSubj.userId) {
+        sendJson(res, 400, { error: 'Você não pode denunciar a si mesmo.' });
+        return;
+      }
+      if (cleanTarget.toLowerCase() === String(reporterSubj.username || '').toLowerCase()) {
+        sendJson(res, 400, { error: 'Você não pode denunciar a si mesmo.' });
+        return;
+      }
+
+      const resReport = modStore.addReport({
+        targetUserId: targetUser ? targetUser.id : null,
+        targetUsername: targetUser ? targetUser.username : cleanTarget,
+        reporterKey: reporterSubj.userId,
+        reporterName: reporterSubj.username,
+        reason: body.reason || 'abuse',
+        channel: body.channel || 'arena',
+        details: body.details || ''
+      });
+
+      if (!resReport.ok) {
+        sendJson(res, resReport.httpStatus || 400, { error: resReport.error });
+        return;
+      }
+
+      if (resReport.triggeredAutoSuspend && resReport.userId) {
+        const updatedStatus = modStore.getSubjectStatus({ userId: resReport.userId, username: resReport.targetUsername });
+        notifyUsers([resReport.userId], 'moderation_update', { moderation: updatedStatus });
+      }
+
+      sendJson(res, 201, resReport);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/admin/moderation') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      if (!isUserAdmin(ctx.user)) {
+        sendJson(res, 403, { error: 'Acesso restrito ao administrador do jogo.' });
+        return;
+      }
+      const dash = modStore.getAdminDashboard();
+      const online = getOnlineUserIds();
+      const knownUsers = Object.values(ctx.social.users)
+        .filter((u) => u && !u.isBot)
+        .map((u) => ({
+          id: u.id,
+          username: u.username,
+          isPi: Boolean(u.isPi),
+          online: online.has(u.id)
+        }))
+        .slice(0, 60);
+      sendJson(res, 200, { ok: true, ...dash, knownUsers });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/moderation/action') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      if (!isUserAdmin(ctx.user)) {
+        sendJson(res, 403, { error: 'Acesso restrito ao administrador do jogo.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const rawTarget = typeof body.targetUsername === 'string' ? body.targetUsername.trim().replace(/^@+/, '') : '';
+      const targetUser = Object.values(ctx.social.users).find(
+        (u) => u && ((body.targetId && u.id === body.targetId) || (rawTarget && u.usernameLower === rawTarget.toLowerCase()))
+      );
+      const resAct = modStore.applyAdminAction({
+        adminUser: ctx.user,
+        targetUserId: targetUser ? targetUser.id : (body.targetId || null),
+        targetUsername: targetUser ? targetUser.username : rawTarget,
+        action: body.action,
+        reason: body.reason || ''
+      });
+      if (!resAct.ok) {
+        sendJson(res, resAct.httpStatus || 400, { error: resAct.error });
+        return;
+      }
+      if (resAct.targetUserId) {
+        notifyUsers([resAct.targetUserId], 'moderation_update', { moderation: resAct.status });
+      }
+      sendJson(res, 200, resAct);
       return;
     }
 

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -141,6 +141,37 @@
 
         <div class="canvas-wrap" id="canvas-wrap">
           <canvas id="game-canvas" aria-label="Campo de batalha"></canvas>
+          <div class="arena-comms-bar" id="arena-comms-bar">
+            <div class="arena-comms-group">
+              <button id="btn-arena-chat" class="arena-comms-btn" type="button">💬 <span id="lbl-arena-chat-btn">Partida</span></button>
+              <button id="btn-arena-voice" class="arena-comms-btn" type="button">🎙️ <span id="lbl-arena-voice-btn">Voz</span></button>
+            </div>
+            <button id="btn-arena-report" class="arena-comms-btn arena-report-btn" type="button">🚨 <span id="lbl-arena-report-btn">Denunciar</span></button>
+          </div>
+
+          <div id="arena-voice-toast" class="arena-voice-toast hidden" role="status" aria-live="polite"></div>
+
+          <aside id="arena-chat-drawer" class="arena-chat-drawer hidden" aria-label="Chat da Partida">
+            <header class="arena-chat-head">
+              <strong id="lbl-arena-chat-title">Chat da Partida</strong>
+              <span id="arena-voice-pill" class="chat-status-pill">🎙️ Off</span>
+              <button id="btn-arena-chat-close" class="icon-btn icon-btn-sm" type="button" aria-label="Fechar">✕</button>
+            </header>
+            <div id="arena-chat-feed" class="arena-chat-feed" role="log" aria-live="polite"></div>
+            <div id="arena-chat-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+            <div class="arena-chat-emotes">
+              <button type="button" class="react-chip" data-arena-emote="⚔️">⚔️</button>
+              <button type="button" class="react-chip" data-arena-emote="👏">👏</button>
+              <button type="button" class="react-chip" data-arena-emote="🔥">🔥</button>
+              <button type="button" class="react-chip" data-arena-emote="🛡️">🛡️</button>
+            </div>
+            <form id="arena-chat-form" class="chat-form">
+              <input id="arena-chat-input" class="text-input" type="text" maxlength="240" autocomplete="off" enterkeyhint="send" required />
+              <button id="btn-arena-chat-send" class="btn-primary btn-chat-send" type="submit">Enviar</button>
+            </form>
+          </aside>
+
+          <audio id="rtc-remote-audio" autoplay playsinline hidden></audio>
           <div id="arena-banner" class="arena-banner hidden" role="status" aria-live="assertive"></div>
           <div id="deploy-hint" class="deploy-hint hidden" role="status"></div>
         </div>
@@ -241,6 +272,7 @@
           <strong id="auth-friend-code" class="tabular">#GDC-0000</strong>
           <button id="btn-copy-auth-code" class="btn-pi-sm" type="button">Copiar</button>
         </div>
+        <button id="btn-auth-open-mod" class="btn-secondary btn-mod-admin hidden" type="button">🛡️ Moderação</button>
         <button id="btn-auth-logout" class="btn-secondary btn-danger-soft" type="button">Sair da Conta</button>
       </div>
 
@@ -360,12 +392,14 @@
       <header class="dialog-header">
         <h1 id="dialog-chat-title">Chat ao Vivo</h1>
         <span id="chat-status-pill" class="chat-status-pill">● Chat Local</span>
+        <button id="btn-chat-open-mod" class="btn-mini btn-mod-admin hidden" type="button">🛡️</button>
         <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-chat" aria-label="Fechar">✕</button>
       </header>
 
       <div class="tablist" role="tablist" aria-label="Canais do chat">
         <button type="button" role="tab" id="chat-tab-global" aria-selected="true" data-chat-tab="global">Global</button>
         <button type="button" role="tab" id="chat-tab-clan" aria-selected="false" data-chat-tab="clan">Clã</button>
+        <button type="button" role="tab" id="chat-tab-match" aria-selected="false" data-chat-tab="match">Partida</button>
         <button type="button" role="tab" id="chat-tab-dm" aria-selected="false" data-chat-tab="dm">Amigos</button>
       </div>
 
@@ -373,6 +407,8 @@
         <span id="lbl-chat-select-friend"></span>
         <div id="chat-dm-friends" class="chat-dm-friends"></div>
       </div>
+
+      <div id="chat-mod-banner" class="shop-feedback err hidden" role="status" aria-live="polite"></div>
 
       <div id="chat-feed" class="chat-feed" role="log" aria-live="polite"></div>
 
@@ -564,13 +600,84 @@
     </div>
   </dialog>
 
+  <!-- ========== DIÁLOGO: DENUNCIAR JOGADOR ========== -->
+  <dialog id="dialog-report" closedby="any" data-light-dismiss aria-labelledby="dialog-report-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-report-title">Denunciar Jogador</h1>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-report" aria-label="Fechar">✕</button>
+      </header>
+      <p id="report-intro" class="dialog-intro"></p>
+      <form id="report-form" class="auth-form">
+        <label id="lbl-report-target" class="field-label" for="report-target-input">@username do jogador</label>
+        <input id="report-target-input" class="text-input" type="text" maxlength="32" spellcheck="false" autocapitalize="off" required />
+
+        <label id="lbl-report-reason" class="field-label" for="report-reason-select">Motivo da denúncia</label>
+        <select id="report-reason-select" class="text-input">
+          <option value="hate_racism" id="opt-rep-hate">Racismo ou discurso de ódio</option>
+          <option value="hate_homophobia" id="opt-rep-homo">Homofobia ou preconceito</option>
+          <option value="voice_abuse" id="opt-rep-voice">Abuso no chat de voz</option>
+          <option value="harassment" id="opt-rep-harass">Assédio ou ameaças</option>
+          <option value="severe_profanity" id="opt-rep-prof">Ofensa grave ou spam</option>
+        </select>
+
+        <label id="lbl-report-details" class="field-label" for="report-details-input">Detalhes (opcional)</label>
+        <input id="report-details-input" class="text-input" type="text" maxlength="160" />
+
+        <div id="report-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+        <footer class="dialog-footer">
+          <button id="btn-report-cancel" class="btn-secondary" type="button" data-close-dialog="dialog-report">Cancelar</button>
+          <button id="btn-report-submit" class="btn-primary btn-danger-action" type="submit">Enviar Denúncia</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: MODERAÇÃO ADMIN (ADMIN_USERS) ========== -->
+  <dialog id="dialog-moderation" closedby="any" data-light-dismiss aria-labelledby="dialog-moderation-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-moderation-title">Moderação Admin</h1>
+        <button id="btn-mod-refresh" class="btn-mini" type="button">Atualizar</button>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-moderation" aria-label="Fechar">✕</button>
+      </header>
+      <p id="mod-intro" class="dialog-intro"></p>
+
+      <div class="mod-action-box">
+        <label id="lbl-mod-target" class="field-label" for="mod-admin-target">@username do jogador</label>
+        <div class="mod-action-row">
+          <input id="mod-admin-target" class="text-input" type="text" maxlength="32" spellcheck="false" autocapitalize="off" />
+          <button id="btn-mod-ban" class="btn-mini btn-mini-danger" type="button">Banir</button>
+          <button id="btn-mod-unblock" class="btn-mini btn-mini-green" type="button">Desbloquear</button>
+        </div>
+      </div>
+
+      <div id="mod-admin-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <section class="friends-section">
+        <h2 id="mod-records-heading" class="friends-subhead">Jogadores Punidos / Suspensos (0)</h2>
+        <div id="mod-records-list" class="mod-list"></div>
+      </section>
+
+      <section class="friends-section">
+        <h2 id="mod-logs-heading" class="friends-subhead">Log de Infrações (0)</h2>
+        <div id="mod-logs-list" class="mod-list"></div>
+      </section>
+
+      <footer class="dialog-footer">
+        <button id="btn-mod-close" class="btn-primary" type="button" data-close-dialog="dialog-moderation">Fechar</button>
+      </footer>
+    </div>
+  </dialog>
+
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script src="./i18n.js?v=13"></script>
-  <script src="./pi-config.js?v=13"></script>
-  <script src="./pi-bridge.js?v=13"></script>
-  <script src="./social.js?v=13"></script>
-  <script src="./audio.js?v=13"></script>
-  <script src="./game.js?v=13"></script>
+  <script src="./i18n.js?v=14"></script>
+  <script src="./pi-config.js?v=14"></script>
+  <script src="./pi-bridge.js?v=14"></script>
+  <script src="./social.js?v=14"></script>
+  <script src="./audio.js?v=14"></script>
+  <script src="./game.js?v=14"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })

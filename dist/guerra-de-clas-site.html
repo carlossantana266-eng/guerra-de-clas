@@ -2458,6 +2458,235 @@ kbd {
   line-height: 1.35;
 }
 
+/* ========== ARENA MATCH CHAT, WEBRTC VOICE & REPORT ========== */
+.arena-comms-bar {
+  position: absolute;
+  top: 0.36rem;
+  left: 0.38rem;
+  right: 0.38rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.arena-comms-group {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  pointer-events: auto;
+}
+
+.arena-comms-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 32px;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold-dark);
+  background: rgba(24, 38, 28, 0.84);
+  color: var(--parchment);
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+
+.arena-comms-btn.is-active {
+  background: rgba(22, 101, 52, 0.92);
+  border-color: #86efac;
+  color: #ecfdf5;
+}
+
+.arena-comms-btn.is-blocked {
+  background: rgba(127, 29, 29, 0.9);
+  border-color: #fca5a5;
+  color: #fee2e2;
+}
+
+.arena-report-btn {
+  border-color: rgba(248, 113, 113, 0.72);
+  background: rgba(68, 20, 20, 0.84);
+  color: #fee2e2;
+}
+
+.arena-voice-toast {
+  position: absolute;
+  top: 2.55rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 1.5rem);
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.92);
+  border: 1.5px solid var(--gold);
+  color: #fef3c7;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-align: center;
+  z-index: 8;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.arena-voice-toast.is-err {
+  background: rgba(127, 29, 29, 0.95);
+  border-color: #fca5a5;
+  color: #fee2e2;
+}
+
+.arena-chat-drawer {
+  position: absolute;
+  top: 2.6rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  max-height: min(320px, 68%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.55rem;
+  background: rgba(246, 238, 220, 0.96);
+  border: 2.5px solid var(--gold-dark);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  z-index: 9;
+  color: var(--parchment-ink);
+}
+
+.arena-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.arena-chat-head strong {
+  font-size: 0.88rem;
+  color: var(--wood-dark);
+}
+
+.arena-chat-feed {
+  flex: 1 1 auto;
+  min-height: 96px;
+  max-height: 155px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  background: rgba(255, 253, 248, 0.9);
+  border: 1.5px solid #cbb58a;
+  border-radius: 10px;
+}
+
+.arena-chat-emotes {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.btn-danger-action {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border-color: #fecaca;
+}
+
+/* ========== MODERATION ADMIN DIALOG ========== */
+.btn-mod-admin {
+  border-color: var(--gold-dark);
+  background: linear-gradient(180deg, #fff5d6, #e9cd83);
+  color: #3a2304;
+}
+
+.mod-action-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+}
+
+.mod-action-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.mod-action-row .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 195px;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.mod-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  background: rgba(255, 252, 244, 0.92);
+  border: 1.5px solid #cbb58a;
+  border-radius: 10px;
+  padding: 0.42rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.mod-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.mod-row-meta strong {
+  color: var(--wood-dark);
+  font-size: 0.82rem;
+}
+
+.mod-row-meta span {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  overflow-wrap: break-word;
+}
+
+.mod-pill {
+  display: inline-block;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  margin-left: 0.25rem;
+}
+
+.mod-pill.is-ban {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #f87171;
+}
+
+.mod-pill.is-mute {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.mod-pill.is-ok {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #4ade80;
+}
+
+
 
   </style>
 </head>
@@ -2588,6 +2817,37 @@ kbd {
 
         <div class="canvas-wrap" id="canvas-wrap">
           <canvas id="game-canvas" aria-label="Campo de batalha"></canvas>
+          <div class="arena-comms-bar" id="arena-comms-bar">
+            <div class="arena-comms-group">
+              <button id="btn-arena-chat" class="arena-comms-btn" type="button">💬 <span id="lbl-arena-chat-btn">Partida</span></button>
+              <button id="btn-arena-voice" class="arena-comms-btn" type="button">🎙️ <span id="lbl-arena-voice-btn">Voz</span></button>
+            </div>
+            <button id="btn-arena-report" class="arena-comms-btn arena-report-btn" type="button">🚨 <span id="lbl-arena-report-btn">Denunciar</span></button>
+          </div>
+
+          <div id="arena-voice-toast" class="arena-voice-toast hidden" role="status" aria-live="polite"></div>
+
+          <aside id="arena-chat-drawer" class="arena-chat-drawer hidden" aria-label="Chat da Partida">
+            <header class="arena-chat-head">
+              <strong id="lbl-arena-chat-title">Chat da Partida</strong>
+              <span id="arena-voice-pill" class="chat-status-pill">🎙️ Off</span>
+              <button id="btn-arena-chat-close" class="icon-btn icon-btn-sm" type="button" aria-label="Fechar">✕</button>
+            </header>
+            <div id="arena-chat-feed" class="arena-chat-feed" role="log" aria-live="polite"></div>
+            <div id="arena-chat-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+            <div class="arena-chat-emotes">
+              <button type="button" class="react-chip" data-arena-emote="⚔️">⚔️</button>
+              <button type="button" class="react-chip" data-arena-emote="👏">👏</button>
+              <button type="button" class="react-chip" data-arena-emote="🔥">🔥</button>
+              <button type="button" class="react-chip" data-arena-emote="🛡️">🛡️</button>
+            </div>
+            <form id="arena-chat-form" class="chat-form">
+              <input id="arena-chat-input" class="text-input" type="text" maxlength="240" autocomplete="off" enterkeyhint="send" required />
+              <button id="btn-arena-chat-send" class="btn-primary btn-chat-send" type="submit">Enviar</button>
+            </form>
+          </aside>
+
+          <audio id="rtc-remote-audio" autoplay playsinline hidden></audio>
           <div id="arena-banner" class="arena-banner hidden" role="status" aria-live="assertive"></div>
           <div id="deploy-hint" class="deploy-hint hidden" role="status"></div>
         </div>
@@ -2688,6 +2948,7 @@ kbd {
           <strong id="auth-friend-code" class="tabular">#GDC-0000</strong>
           <button id="btn-copy-auth-code" class="btn-pi-sm" type="button">Copiar</button>
         </div>
+        <button id="btn-auth-open-mod" class="btn-secondary btn-mod-admin hidden" type="button">🛡️ Moderação</button>
         <button id="btn-auth-logout" class="btn-secondary btn-danger-soft" type="button">Sair da Conta</button>
       </div>
 
@@ -2807,12 +3068,14 @@ kbd {
       <header class="dialog-header">
         <h1 id="dialog-chat-title">Chat ao Vivo</h1>
         <span id="chat-status-pill" class="chat-status-pill">● Chat Local</span>
+        <button id="btn-chat-open-mod" class="btn-mini btn-mod-admin hidden" type="button">🛡️</button>
         <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-chat" aria-label="Fechar">✕</button>
       </header>
 
       <div class="tablist" role="tablist" aria-label="Canais do chat">
         <button type="button" role="tab" id="chat-tab-global" aria-selected="true" data-chat-tab="global">Global</button>
         <button type="button" role="tab" id="chat-tab-clan" aria-selected="false" data-chat-tab="clan">Clã</button>
+        <button type="button" role="tab" id="chat-tab-match" aria-selected="false" data-chat-tab="match">Partida</button>
         <button type="button" role="tab" id="chat-tab-dm" aria-selected="false" data-chat-tab="dm">Amigos</button>
       </div>
 
@@ -2820,6 +3083,8 @@ kbd {
         <span id="lbl-chat-select-friend"></span>
         <div id="chat-dm-friends" class="chat-dm-friends"></div>
       </div>
+
+      <div id="chat-mod-banner" class="shop-feedback err hidden" role="status" aria-live="polite"></div>
 
       <div id="chat-feed" class="chat-feed" role="log" aria-live="polite"></div>
 
@@ -3007,6 +3272,77 @@ kbd {
 
       <footer class="dialog-footer">
         <button id="btn-shop-close" class="btn-primary" type="button" data-close-dialog="dialog-shop">Fechar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: DENUNCIAR JOGADOR ========== -->
+  <dialog id="dialog-report" closedby="any" data-light-dismiss aria-labelledby="dialog-report-title">
+    <div class="dialog-panel dialog-panel-sm">
+      <header class="dialog-header">
+        <h1 id="dialog-report-title">Denunciar Jogador</h1>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-report" aria-label="Fechar">✕</button>
+      </header>
+      <p id="report-intro" class="dialog-intro"></p>
+      <form id="report-form" class="auth-form">
+        <label id="lbl-report-target" class="field-label" for="report-target-input">@username do jogador</label>
+        <input id="report-target-input" class="text-input" type="text" maxlength="32" spellcheck="false" autocapitalize="off" required />
+
+        <label id="lbl-report-reason" class="field-label" for="report-reason-select">Motivo da denúncia</label>
+        <select id="report-reason-select" class="text-input">
+          <option value="hate_racism" id="opt-rep-hate">Racismo ou discurso de ódio</option>
+          <option value="hate_homophobia" id="opt-rep-homo">Homofobia ou preconceito</option>
+          <option value="voice_abuse" id="opt-rep-voice">Abuso no chat de voz</option>
+          <option value="harassment" id="opt-rep-harass">Assédio ou ameaças</option>
+          <option value="severe_profanity" id="opt-rep-prof">Ofensa grave ou spam</option>
+        </select>
+
+        <label id="lbl-report-details" class="field-label" for="report-details-input">Detalhes (opcional)</label>
+        <input id="report-details-input" class="text-input" type="text" maxlength="160" />
+
+        <div id="report-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+        <footer class="dialog-footer">
+          <button id="btn-report-cancel" class="btn-secondary" type="button" data-close-dialog="dialog-report">Cancelar</button>
+          <button id="btn-report-submit" class="btn-primary btn-danger-action" type="submit">Enviar Denúncia</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========== DIÁLOGO: MODERAÇÃO ADMIN (ADMIN_USERS) ========== -->
+  <dialog id="dialog-moderation" closedby="any" data-light-dismiss aria-labelledby="dialog-moderation-title">
+    <div class="dialog-panel">
+      <header class="dialog-header">
+        <h1 id="dialog-moderation-title">Moderação Admin</h1>
+        <button id="btn-mod-refresh" class="btn-mini" type="button">Atualizar</button>
+        <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-moderation" aria-label="Fechar">✕</button>
+      </header>
+      <p id="mod-intro" class="dialog-intro"></p>
+
+      <div class="mod-action-box">
+        <label id="lbl-mod-target" class="field-label" for="mod-admin-target">@username do jogador</label>
+        <div class="mod-action-row">
+          <input id="mod-admin-target" class="text-input" type="text" maxlength="32" spellcheck="false" autocapitalize="off" />
+          <button id="btn-mod-ban" class="btn-mini btn-mini-danger" type="button">Banir</button>
+          <button id="btn-mod-unblock" class="btn-mini btn-mini-green" type="button">Desbloquear</button>
+        </div>
+      </div>
+
+      <div id="mod-admin-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <section class="friends-section">
+        <h2 id="mod-records-heading" class="friends-subhead">Jogadores Punidos / Suspensos (0)</h2>
+        <div id="mod-records-list" class="mod-list"></div>
+      </section>
+
+      <section class="friends-section">
+        <h2 id="mod-logs-heading" class="friends-subhead">Log de Infrações (0)</h2>
+        <div id="mod-logs-list" class="mod-list"></div>
+      </section>
+
+      <footer class="dialog-footer">
+        <button id="btn-mod-close" class="btn-primary" type="button" data-close-dialog="dialog-moderation">Fechar</button>
       </footer>
     </div>
   </dialog>
@@ -3205,12 +3541,14 @@ kbd {
       chatTitle: 'Chat ao Vivo',
       chatTabGlobal: 'Global',
       chatTabClan: 'Clã',
+      chatTabMatch: 'Partida',
       chatTabDm: 'Amigos',
       chatStatusLive: '● Ao Vivo (Servidor)',
       chatStatusLocal: '● Chat Local (Offline)',
       chatPlaceholder: 'Escreva no chat...',
       chatPlaceholderGlobal: 'Mensagem no Global...',
       chatPlaceholderClan: 'Mensagem pro clã...',
+      chatPlaceholderMatch: 'Mensagem na partida...',
       chatPlaceholderDm: 'Mensagem privada...',
       chatSendBtn: 'Enviar',
       chatErrSend: 'Não foi possível enviar a mensagem.',
@@ -3221,6 +3559,46 @@ kbd {
       chatAddFriendTip: '+ Amigo',
       chatGuestLabel: 'Convidado',
       chatOnlineCount: '{n} online',
+      arenaChatTitle: 'Chat da Partida',
+      arenaVoiceBtn: 'Voz',
+      arenaVoiceOn: 'Voz ativa (WebRTC)',
+      arenaVoiceMuted: 'Voz bloqueada',
+      arenaVoiceUnsupported: 'Microfone indisponível neste dispositivo.',
+      arenaVoiceBlocked: 'Seu chat de voz está suspenso pela moderação.',
+      arenaReportBtn: 'Denunciar',
+      reportTitle: 'Denunciar Jogador',
+      reportIntro: 'Denúncias de jogadores diferentes suspendem automaticamente chat e voz até revisão da equipe.',
+      reportTargetLabel: '@username do jogador',
+      reportTargetPlaceholder: 'Ex.: JogadorToxico',
+      reportReasonLabel: 'Motivo da denúncia',
+      reportReasonHate: 'Racismo ou discurso de ódio',
+      reportReasonHomophobia: 'Homofobia ou preconceito',
+      reportReasonHarassment: 'Assédio ou ameaças',
+      reportReasonVoice: 'Abuso no chat de voz',
+      reportReasonProfanity: 'Ofensa grave ou spam',
+      reportDetailsLabel: 'Detalhes (opcional)',
+      reportDetailsPlaceholder: 'Descreva o que aconteceu na partida ou chat...',
+      reportSubmitBtn: 'Enviar Denúncia',
+      reportSentOk: '✅ Denúncia registrada contra @{user}.',
+      reportSentSuspended: '🚨 @{user} atingiu o limite de denúncias e foi suspenso automaticamente para revisão!',
+      reportErrServer: 'Conecte-se ao servidor online para registrar denúncias.',
+      modAdminBtn: '🛡️ Moderação',
+      modTitle: 'Moderação Admin',
+      modIntro: 'Controle exclusivo de ADMIN_USERS: consulte o log de infrações, bana ou desbloqueie jogadores.',
+      modTargetLabel: '@username do jogador',
+      modTargetPlaceholder: '@username',
+      modBanBtn: 'Banir',
+      modUnblockBtn: 'Desbloquear',
+      modRefreshBtn: 'Atualizar',
+      modRecordsHeading: 'Jogadores Punidos / Suspensos ({n})',
+      modLogsHeading: 'Log de Infrações ({n})',
+      modNoRecords: 'Nenhuma punição registrada.',
+      modNoLogs: 'Nenhuma infração registrada até o momento.',
+      modStatusMuted: 'Silenciado (15 min)',
+      modStatusBlocked24: 'Bloqueado 24h (Chat/Voz)',
+      modStatusSuspended: 'Suspenso (Denúncias)',
+      modStatusBanned: 'Banido Permanente',
+      modStatusClean: 'Regular',
 
       // Friends
       friendsTitle: 'Amigos & Duelos',
@@ -3450,12 +3828,14 @@ kbd {
       chatTitle: 'Live Chat',
       chatTabGlobal: 'Global',
       chatTabClan: 'Clan',
+      chatTabMatch: 'Match',
       chatTabDm: 'Friends',
       chatStatusLive: '● Live (Server)',
       chatStatusLocal: '● Local Chat (Offline)',
       chatPlaceholder: 'Send a message...',
       chatPlaceholderGlobal: 'Message Global...',
       chatPlaceholderClan: 'Message your clan...',
+      chatPlaceholderMatch: 'Message in match...',
       chatPlaceholderDm: 'Direct message...',
       chatSendBtn: 'Send',
       chatErrSend: 'Could not send message.',
@@ -3466,6 +3846,46 @@ kbd {
       chatAddFriendTip: '+ Friend',
       chatGuestLabel: 'Guest',
       chatOnlineCount: '{n} online',
+      arenaChatTitle: 'Match Chat',
+      arenaVoiceBtn: 'Voice',
+      arenaVoiceOn: 'Voice live (WebRTC)',
+      arenaVoiceMuted: 'Voice blocked',
+      arenaVoiceUnsupported: 'Microphone unavailable on this device.',
+      arenaVoiceBlocked: 'Your voice chat is suspended by moderation.',
+      arenaReportBtn: 'Report',
+      reportTitle: 'Report Player',
+      reportIntro: 'Reports from different players automatically suspend chat and voice pending admin review.',
+      reportTargetLabel: 'Player @username',
+      reportTargetPlaceholder: 'e.g. ToxicPlayer',
+      reportReasonLabel: 'Reason',
+      reportReasonHate: 'Racism or hate speech',
+      reportReasonHomophobia: 'Homophobia or discrimination',
+      reportReasonHarassment: 'Harassment or threats',
+      reportReasonVoice: 'Voice chat abuse',
+      reportReasonProfanity: 'Severe profanity or spam',
+      reportDetailsLabel: 'Details (optional)',
+      reportDetailsPlaceholder: 'Describe what happened in chat or match...',
+      reportSubmitBtn: 'Submit Report',
+      reportSentOk: '✅ Report filed against @{user}.',
+      reportSentSuspended: '🚨 @{user} reached the report limit and was auto-suspended pending review!',
+      reportErrServer: 'Connect to the online server to submit reports.',
+      modAdminBtn: '🛡️ Moderation',
+      modTitle: 'Admin Moderation',
+      modIntro: 'ADMIN_USERS console: review the infractions log, ban, or unblock players.',
+      modTargetLabel: 'Player @username',
+      modTargetPlaceholder: '@username',
+      modBanBtn: 'Ban',
+      modUnblockBtn: 'Unblock',
+      modRefreshBtn: 'Refresh',
+      modRecordsHeading: 'Restricted / Flagged Players ({n})',
+      modLogsHeading: 'Infractions Log ({n})',
+      modNoRecords: 'No restricted players.',
+      modNoLogs: 'No infractions recorded yet.',
+      modStatusMuted: 'Muted (15 min)',
+      modStatusBlocked24: 'Blocked 24h (Chat/Voice)',
+      modStatusSuspended: 'Auto-Suspended (Reports)',
+      modStatusBanned: 'Permanently Banned',
+      modStatusClean: 'Clear',
 
       friendsTitle: 'Friends & Duels',
       friendsMyCode: 'Your friend code:',
@@ -3691,12 +4111,14 @@ kbd {
       chatTitle: 'Chat en Vivo',
       chatTabGlobal: 'Global',
       chatTabClan: 'Clan',
+      chatTabMatch: 'Partida',
       chatTabDm: 'Amigos',
       chatStatusLive: '● En Vivo (Servidor)',
       chatStatusLocal: '● Chat Local (Offline)',
       chatPlaceholder: 'Escribe un mensaje...',
       chatPlaceholderGlobal: 'Mensaje en Global...',
       chatPlaceholderClan: 'Mensaje al clan...',
+      chatPlaceholderMatch: 'Mensaje en la partida...',
       chatPlaceholderDm: 'Mensaje privado...',
       chatSendBtn: 'Enviar',
       chatErrSend: 'No se pudo enviar el mensaje.',
@@ -3707,6 +4129,46 @@ kbd {
       chatAddFriendTip: '+ Amigo',
       chatGuestLabel: 'Invitado',
       chatOnlineCount: '{n} en línea',
+      arenaChatTitle: 'Chat de Partida',
+      arenaVoiceBtn: 'Voz',
+      arenaVoiceOn: 'Voz activa (WebRTC)',
+      arenaVoiceMuted: 'Voz bloqueada',
+      arenaVoiceUnsupported: 'Micrófono no disponible en este dispositivo.',
+      arenaVoiceBlocked: 'Tu chat de voz está suspendido por moderación.',
+      arenaReportBtn: 'Denunciar',
+      reportTitle: 'Denunciar Jugador',
+      reportIntro: 'Múltiples denuncias de distintos jugadores suspenden automáticamente chat y voz hasta revisión.',
+      reportTargetLabel: '@usuario del jugador',
+      reportTargetPlaceholder: 'ej.: JugadorToxico',
+      reportReasonLabel: 'Motivo',
+      reportReasonHate: 'Racismo o discurso de odio',
+      reportReasonHomophobia: 'Homofobia o discriminación',
+      reportReasonHarassment: 'Acoso o amenazas',
+      reportReasonVoice: 'Abuso en chat de voz',
+      reportReasonProfanity: 'Ofensa grave o spam',
+      reportDetailsLabel: 'Detalles (opcional)',
+      reportDetailsPlaceholder: 'Describe lo ocurrido en la partida o chat...',
+      reportSubmitBtn: 'Enviar Denuncia',
+      reportSentOk: '✅ Denuncia registrada contra @{user}.',
+      reportSentSuspended: '🚨 ¡@{user} alcanzó el límite de denuncias y fue suspendido automáticamente!',
+      reportErrServer: 'Conéctate al servidor en línea para enviar denuncias.',
+      modAdminBtn: '🛡️ Moderación',
+      modTitle: 'Moderación Admin',
+      modIntro: 'Consola de ADMIN_USERS: consulta el registro de infracciones, bloquea o desbloquea jugadores.',
+      modTargetLabel: '@usuario del jugador',
+      modTargetPlaceholder: '@usuario',
+      modBanBtn: 'Banear',
+      modUnblockBtn: 'Desbloquear',
+      modRefreshBtn: 'Actualizar',
+      modRecordsHeading: 'Jugadores Sancionados / Suspendidos ({n})',
+      modLogsHeading: 'Registro de Infracciones ({n})',
+      modNoRecords: 'No hay sanciones activas.',
+      modNoLogs: 'Sin infracciones registradas aún.',
+      modStatusMuted: 'Silenciado (15 min)',
+      modStatusBlocked24: 'Bloqueado 24h (Chat/Voz)',
+      modStatusSuspended: 'Suspendido (Denuncias)',
+      modStatusBanned: 'Baneo Permanente',
+      modStatusClean: 'Normal',
 
       friendsTitle: 'Amigos y Duelos',
       friendsMyCode: 'Tu código de amigo:',
@@ -4444,7 +4906,18 @@ window.PI_CONFIG = {
         : null;
       this.liveConnected = false;
       this.onlineCount = 1;
-      this.messages = { global: [], clan: [], dm: {} };
+      this.activeMatchRoom = 'arena_geral';
+      this.mySubjectKey = null;
+      this.moderation = {
+        strikes: 0,
+        canChat: true,
+        canVoice: true,
+        permanentBan: false,
+        autoSuspended: false,
+        restriction: null,
+        remainingMs: 0
+      };
+      this.messages = { global: [], clan: [], match: [], dm: {} };
       this.friendsState = {
         friends: [],
         incomingRequests: [],
@@ -4456,6 +4929,7 @@ window.PI_CONFIG = {
       this.activeChatChannel = 'global';
       this.activeDmFriendId = null;
       this.listeners = [];
+      this.voice = new VoiceChatManager(this);
 
       if (this.broadcastChannel) {
         this.broadcastChannel.onmessage = (ev) => {
@@ -4473,6 +4947,7 @@ window.PI_CONFIG = {
       if (savedMsgs && Array.isArray(savedMsgs.global)) {
         this.messages.global = savedMsgs.global;
         this.messages.clan = Array.isArray(savedMsgs.clan) ? savedMsgs.clan : [];
+        this.messages.match = Array.isArray(savedMsgs.match) ? savedMsgs.match : [];
         this.messages.dm = savedMsgs.dm && typeof savedMsgs.dm === 'object' ? savedMsgs.dm : {};
       } else {
         this.messages.global = [
@@ -4503,6 +4978,7 @@ window.PI_CONFIG = {
       saveJson(LOCAL_CHAT_KEY, {
         global: this.messages.global.slice(-60),
         clan: this.messages.clan.slice(-60),
+        match: (this.messages.match || []).slice(-60),
         dm: this.messages.dm
       });
     }
@@ -5004,6 +5480,11 @@ window.PI_CONFIG = {
         });
         if (!res.ok) return this.getUser();
         const data = await res.json();
+        if (data && data.moderation) {
+          this.moderation = data.moderation;
+          if (this.voice) this.voice.enforceModeration(this.moderation);
+          this._emit('moderation', this.moderation);
+        }
         if (data && data.user && this.session) {
           const prev = JSON.stringify(this.session.user || null);
           const next = JSON.stringify(data.user);
@@ -5226,9 +5707,22 @@ window.PI_CONFIG = {
       return (this.friendsState.incomingRequests || []).length;
     }
 
-    // ========== LIVE CHAT ==========
-    connectStream(clanName) {
+    // ========== LIVE CHAT + WEBRTC SIGNALING ==========
+    setMatchRoom(room, clanName) {
+      const clean = String(room || 'arena_geral').trim().toLowerCase().replace(/^match:/, '').replace(/[^a-z0-9_:-]/g, '').slice(0, 48) || 'arena_geral';
+      const changed = this.activeMatchRoom !== clean;
+      this.activeMatchRoom = clean;
+      if (changed && this.hasServer()) {
+        this.connectStream(clanName || (this.getUser() && this.getUser().clanName) || 'geral', clean);
+      }
+      return clean;
+    }
+
+    connectStream(clanName, matchRoom) {
       this.disconnectStream();
+      if (matchRoom) {
+        this.activeMatchRoom = String(matchRoom).trim().toLowerCase().replace(/[^a-z0-9_:-]/g, '').slice(0, 48) || 'arena_geral';
+      }
       if (!this.hasServer() || typeof global.EventSource !== 'function') {
         this.liveConnected = false;
         this._emit('chat_status', { live: false, online: 1 });
@@ -5236,9 +5730,12 @@ window.PI_CONFIG = {
       }
 
       const token = this._hasServerSession() ? this.session.token : '';
+      const me = this.getUser();
       const params = new URLSearchParams();
       if (token) params.set('token', token);
       if (clanName) params.set('clan', clanName);
+      if (this.activeMatchRoom) params.set('match', this.activeMatchRoom);
+      if (me && me.username) params.set('name', me.username);
 
       try {
         const es = new global.EventSource(this._apiUrl(`/api/chat/stream?${params.toString()}`));
@@ -5249,6 +5746,12 @@ window.PI_CONFIG = {
           try {
             const d = JSON.parse(ev.data);
             this.onlineCount = Math.max(1, Number(d.online || 1));
+            if (d.subjectKey) this.mySubjectKey = d.subjectKey;
+            if (d.moderation) {
+              this.moderation = d.moderation;
+              if (this.voice) this.voice.enforceModeration(this.moderation);
+              this._emit('moderation', this.moderation);
+            }
           } catch {
             // Ignore
           }
@@ -5269,6 +5772,28 @@ window.PI_CONFIG = {
           try {
             const msg = JSON.parse(ev.data);
             this._ingestMessage(msg);
+          } catch {
+            // Ignore
+          }
+        });
+
+        es.addEventListener('moderation_update', (ev) => {
+          try {
+            const d = JSON.parse(ev.data);
+            if (d && d.moderation) {
+              this.moderation = d.moderation;
+              if (this.voice) this.voice.enforceModeration(this.moderation);
+              this._emit('moderation', this.moderation);
+            }
+          } catch {
+            // Ignore
+          }
+        });
+
+        es.addEventListener('rtc_signal', (ev) => {
+          try {
+            const pkt = JSON.parse(ev.data);
+            if (this.voice) this.voice.handleSignal(pkt);
           } catch {
             // Ignore
           }
@@ -5302,6 +5827,8 @@ window.PI_CONFIG = {
         list = this.messages.global;
       } else if (msg.channel.startsWith('clan:')) {
         list = this.messages.clan;
+      } else if (msg.channel.startsWith('match:')) {
+        list = this.messages.match;
       } else if (msg.channel.startsWith('dm:')) {
         const parts = msg.channel.split(':');
         const myId = this.getUser() ? this.getUser().id : 'guest';
@@ -5323,7 +5850,8 @@ window.PI_CONFIG = {
       this._emit('chat_message', msg);
     }
 
-    async loadHistory(channel, clanName, friendId) {
+    async loadHistory(channel, clanName, friendId, matchRoom) {
+      const room = matchRoom || this.activeMatchRoom || 'arena_geral';
       if (this.hasServer()) {
         try {
           const headers = {};
@@ -5332,7 +5860,9 @@ window.PI_CONFIG = {
           }
           const q = new URLSearchParams();
           if (channel === 'dm' && friendId) q.set('channel', `dm:${friendId}`);
-          else if (channel === 'clan') {
+          else if (channel === 'match') {
+            q.set('channel', `match:${room}`);
+          } else if (channel === 'clan') {
             q.set('channel', 'clan');
             q.set('clan', clanName || 'geral');
           } else {
@@ -5343,6 +5873,7 @@ window.PI_CONFIG = {
             const data = await res.json();
             if (Array.isArray(data.messages)) {
               if (channel === 'dm' && friendId) this.messages.dm[friendId] = data.messages;
+              else if (channel === 'match') this.messages.match = data.messages;
               else if (channel === 'clan') this.messages.clan = data.messages;
               else this.messages.global = data.messages;
               this.onlineCount = Math.max(1, Number(data.online || 1));
@@ -5355,29 +5886,36 @@ window.PI_CONFIG = {
         }
       }
       if (channel === 'dm' && friendId) return this.messages.dm[friendId] || [];
+      if (channel === 'match') return this.messages.match || [];
       if (channel === 'clan') return this.messages.clan || [];
       return this.messages.global || [];
     }
 
-    async sendMessage(channel, text, clanName, clanEmblem, friendId) {
+    async sendMessage(channel, text, clanName, clanEmblem, friendId, matchRoom) {
       if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
         throw new Error(this.i18n.t('chatPiLoginRequired'));
       }
       const clean = String(text || '').trim().slice(0, 240);
       if (!clean) return null;
 
+      const room = matchRoom || this.activeMatchRoom || 'arena_geral';
+
       if (this.hasServer()) {
         const headers = { 'Content-Type': 'application/json' };
         if (this.session && this.session.token) {
           headers.Authorization = `Bearer ${this.session.token}`;
         }
-        const reqChannel = channel === 'dm' && friendId ? `dm:${friendId}` : channel;
+        let reqChannel = channel;
+        if (channel === 'dm' && friendId) reqChannel = `dm:${friendId}`;
+        else if (channel === 'match') reqChannel = `match:${room}`;
+
         const me = this.getUser();
         const res = await fetch(this._apiUrl('/api/chat/send'), {
           method: 'POST',
           headers,
           body: JSON.stringify({
             channel: reqChannel,
+            matchRoom: room,
             text: clean,
             clanName,
             senderName: me ? me.username : this.i18n.t('chatGuestLabel'),
@@ -5385,7 +5923,16 @@ window.PI_CONFIG = {
           })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || this.i18n.t('chatErrSend'));
+        if (!res.ok) {
+          if (data.moderation) {
+            this.moderation = data.moderation.status || data.moderation;
+            if (this.voice) this.voice.enforceModeration(this.moderation);
+            this._emit('moderation', this.moderation);
+          }
+          const err = new Error(data.error || this.i18n.t('chatErrSend'));
+          if (data.moderation) err.moderation = data.moderation;
+          throw err;
+        }
         if (data.message) this._ingestMessage(data.message);
         return data.message;
       }
@@ -5393,11 +5940,10 @@ window.PI_CONFIG = {
       // Offline / BroadcastChannel local live chat
       const me = this.getUser();
       const myId = me ? me.id : 'guest';
-      const chanStr = channel === 'dm' && friendId
-        ? (myId < friendId ? `dm:${myId}:${friendId}` : `dm:${friendId}:${myId}`)
-        : channel === 'clan'
-          ? `clan:${(clanName || 'geral').toLowerCase()}`
-          : 'global';
+      let chanStr = 'global';
+      if (channel === 'dm' && friendId) chanStr = myId < friendId ? `dm:${myId}:${friendId}` : `dm:${friendId}:${myId}`;
+      else if (channel === 'match') chanStr = `match:${room}`;
+      else if (channel === 'clan') chanStr = `clan:${(clanName || 'geral').toLowerCase()}`;
 
       const msg = {
         id: `lmsg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -5444,12 +5990,317 @@ window.PI_CONFIG = {
 
     getMessagesFor(channel, friendId) {
       if (channel === 'dm') return friendId ? (this.messages.dm[friendId] || []) : [];
+      if (channel === 'match') return this.messages.match || [];
       if (channel === 'clan') return this.messages.clan || [];
       return this.messages.global || [];
+    }
+
+    async refreshModerationStatus() {
+      if (!this.hasServer()) return this.moderation;
+      try {
+        const headers = {};
+        if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+        const me = this.getUser();
+        const q = me && me.username ? `?name=${encodeURIComponent(me.username)}` : '';
+        const res = await fetch(this._apiUrl(`/api/moderation/status${q}`), { headers });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.moderation) {
+            this.moderation = data.moderation;
+            if (this.voice) this.voice.enforceModeration(this.moderation);
+            this._emit('moderation', this.moderation);
+          }
+        }
+      } catch {
+        // Ignore
+      }
+      return this.moderation;
+    }
+
+    async reportPlayer({ targetUsername, targetId, reason, channel, details }) {
+      if (!this.hasServer()) {
+        throw new Error(this.i18n.t('reportErrServer'));
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+      const me = this.getUser();
+      const res = await fetch(this._apiUrl('/api/moderation/report'), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          targetUsername,
+          targetId,
+          reason,
+          channel,
+          details,
+          reporterName: me ? me.username : this.i18n.t('chatGuestLabel')
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
+      return data;
+    }
+
+    async fetchAdminModeration() {
+      if (!this._hasServerSession()) throw new Error('Sessão de servidor não autenticada.');
+      const res = await fetch(this._apiUrl('/api/admin/moderation'), {
+        headers: { Authorization: `Bearer ${this.session.token}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async adminModerationAction({ targetUsername, targetId, action, reason }) {
+      if (!this._hasServerSession()) throw new Error('Sessão de servidor não autenticada.');
+      const res = await fetch(this._apiUrl('/api/admin/moderation/action'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.session.token}`
+        },
+        body: JSON.stringify({ targetUsername, targetId, action, reason })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async sendRtcSignal({ room, toUserId, signalType, payload }) {
+      if (!this.hasServer()) {
+        throw new Error(this.i18n.t('reportErrServer'));
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+      const me = this.getUser();
+      const res = await fetch(this._apiUrl('/api/rtc/signal'), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          room: room || this.activeMatchRoom || 'arena_geral',
+          toUserId: toUserId || null,
+          signalType,
+          payload: payload || null,
+          senderName: me ? me.username : this.i18n.t('chatGuestLabel')
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.moderation) {
+          this.moderation = data.moderation.status || data.moderation;
+          this._emit('moderation', this.moderation);
+        }
+        throw new Error(data.error || this.i18n.t('arenaVoiceBlocked'));
+      }
+      return data;
+    }
+  }
+
+  class VoiceChatManager {
+    constructor(social) {
+      this.social = social;
+      this.state = 'off'; // off | connecting | live | blocked
+      this.room = 'arena_geral';
+      this.localStream = null;
+      this.peers = new Map();
+      this.remoteAudioEl = null;
+      this.lastError = '';
+      this.listeners = [];
+    }
+
+    onChange(fn) {
+      this.listeners.push(fn);
+    }
+
+    _emit() {
+      const snap = {
+        state: this.state,
+        room: this.room,
+        peers: this.peers.size,
+        error: this.lastError
+      };
+      this.listeners.forEach((fn) => fn(snap));
+    }
+
+    enforceModeration(mod) {
+      if (mod && mod.canVoice === false) {
+        this.stop();
+        this.state = 'blocked';
+        this._emit();
+      } else if (this.state === 'blocked' && (!mod || mod.canVoice !== false)) {
+        this.state = 'off';
+        this.lastError = '';
+        this._emit();
+      }
+    }
+
+    async toggle(room) {
+      if (this.state === 'live' || this.state === 'connecting') {
+        this.stop();
+        return;
+      }
+      await this.start(room);
+    }
+
+    async start(room) {
+      this.room = room || this.social.activeMatchRoom || 'arena_geral';
+      this.lastError = '';
+      const mod = await this.social.refreshModerationStatus();
+      if (mod && mod.canVoice === false) {
+        this.state = 'blocked';
+        this.lastError = this.social.i18n.t('arenaVoiceBlocked');
+        this._emit();
+        throw new Error(this.lastError);
+      }
+
+      if (!this.social.hasServer()) {
+        this.state = 'off';
+        this.lastError = this.social.i18n.t('reportErrServer');
+        this._emit();
+        throw new Error(this.lastError);
+      }
+
+      if (typeof global.RTCPeerConnection !== 'function') {
+        this.state = 'off';
+        this.lastError = this.social.i18n.t('arenaVoiceUnsupported');
+        this._emit();
+        throw new Error(this.lastError);
+      }
+
+      this.state = 'connecting';
+      this._emit();
+
+      try {
+        await this.social.sendRtcSignal({ room: this.room, signalType: 'join' });
+        if (global.navigator && global.navigator.mediaDevices && global.navigator.mediaDevices.getUserMedia) {
+          try {
+            this.localStream = await global.navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+              video: false
+            });
+          } catch {
+            // Listen-only if mic denied/absent, or report cleanly
+            this.localStream = null;
+          }
+        }
+        this.state = 'live';
+        this._emit();
+      } catch (err) {
+        this.stop();
+        this.lastError = (err && err.message) || this.social.i18n.t('arenaVoiceBlocked');
+        if (this.social.moderation && this.social.moderation.canVoice === false) {
+          this.state = 'blocked';
+        }
+        this._emit();
+        throw err;
+      }
+    }
+
+    _getOrCreatePeer(peerId) {
+      if (this.peers.has(peerId)) return this.peers.get(peerId);
+      const pc = new global.RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      });
+      if (this.localStream) {
+        this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
+      }
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate && this.state === 'live') {
+          this.social.sendRtcSignal({
+            room: this.room,
+            toUserId: peerId,
+            signalType: 'candidate',
+            payload: { candidate: ev.candidate }
+          }).catch(() => {});
+        }
+      };
+      pc.ontrack = (ev) => {
+        const audio = this.remoteAudioEl || (global.document && global.document.getElementById('rtc-remote-audio'));
+        if (audio && ev.streams && ev.streams[0]) {
+          audio.srcObject = ev.streams[0];
+          audio.play().catch(() => {});
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
+          pc.close();
+          this.peers.delete(peerId);
+          this._emit();
+        }
+      };
+      this.peers.set(peerId, pc);
+      return pc;
+    }
+
+    async handleSignal(pkt) {
+      if (!pkt || this.state !== 'live' || pkt.room !== this.room || !pkt.fromId) return;
+      if (pkt.signalType === 'leave') {
+        const pc = this.peers.get(pkt.fromId);
+        if (pc) {
+          pc.close();
+          this.peers.delete(pkt.fromId);
+          this._emit();
+        }
+        return;
+      }
+      if (pkt.signalType === 'join') {
+        const pc = this._getOrCreatePeer(pkt.fromId);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await this.social.sendRtcSignal({
+          room: this.room,
+          toUserId: pkt.fromId,
+          signalType: 'offer',
+          payload: { sdp: pc.localDescription }
+        }).catch(() => {});
+        this._emit();
+      } else if (pkt.signalType === 'offer' && pkt.payload && pkt.payload.sdp) {
+        const pc = this._getOrCreatePeer(pkt.fromId);
+        await pc.setRemoteDescription(new global.RTCSessionDescription(pkt.payload.sdp));
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await this.social.sendRtcSignal({
+          room: this.room,
+          toUserId: pkt.fromId,
+          signalType: 'answer',
+          payload: { sdp: pc.localDescription }
+        }).catch(() => {});
+        this._emit();
+      } else if (pkt.signalType === 'answer' && pkt.payload && pkt.payload.sdp) {
+        const pc = this.peers.get(pkt.fromId);
+        if (pc) {
+          await pc.setRemoteDescription(new global.RTCSessionDescription(pkt.payload.sdp));
+        }
+      } else if (pkt.signalType === 'candidate' && pkt.payload && pkt.payload.candidate) {
+        const pc = this.peers.get(pkt.fromId);
+        if (pc) {
+          await pc.addIceCandidate(new global.RTCIceCandidate(pkt.payload.candidate)).catch(() => {});
+        }
+      }
+    }
+
+    stop() {
+      const wasLive = this.state === 'live' || this.state === 'connecting';
+      for (const pc of this.peers.values()) {
+        try { pc.close(); } catch {}
+      }
+      this.peers.clear();
+      if (this.localStream) {
+        this.localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+        this.localStream = null;
+      }
+      const audio = this.remoteAudioEl || (global.document && global.document.getElementById('rtc-remote-audio'));
+      if (audio) audio.srcObject = null;
+      if (wasLive && this.social.hasServer()) {
+        this.social.sendRtcSignal({ room: this.room, signalType: 'leave' }).catch(() => {});
+      }
+      if (this.state !== 'blocked') this.state = 'off';
+      this._emit();
     }
   }
 
   global.DEFAULT_COMMANDERS = DEFAULT_COMMANDERS;
+  global.VoiceChatManager = VoiceChatManager;
   global.SocialManager = SocialManager;
 })(window);
 
@@ -6061,6 +6912,13 @@ window.PI_CONFIG = {
       this.dlgAuth = document.getElementById('dialog-auth');
       this.dlgChat = document.getElementById('dialog-chat');
       this.dlgFriends = document.getElementById('dialog-friends');
+      this.dlgReport = document.getElementById('dialog-report');
+      this.dlgModeration = document.getElementById('dialog-moderation');
+      this.arenaChatDrawer = document.getElementById('arena-chat-drawer');
+      this.btnArenaVoice = document.getElementById('btn-arena-voice');
+      this._reportTargetId = null;
+      this._reportChannel = 'arena';
+      this._voiceToastTimer = null;
 
       this.pi = typeof window.PiNetworkBridge === 'function' ? new window.PiNetworkBridge() : null;
       this.social = typeof window.SocialManager === 'function' ? new window.SocialManager(this.pi, this.i18n) : null;
@@ -6144,6 +7002,9 @@ window.PI_CONFIG = {
         this.i18n.onChange(() => this._onLanguageChanged());
       }
       if (this.social) {
+        if (this.social.voice) {
+          this.social.voice.onChange(() => this._updateArenaVoiceUI());
+        }
         this.social.onChange((evType) => {
           this._updateSocialBadges();
           if (evType === 'auth') {
@@ -6156,9 +7017,25 @@ window.PI_CONFIG = {
             }
             this._renderHome();
             if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+            this._updateChatModerationUI();
+            this._updateArenaVoiceUI();
           }
           if ((evType === 'chat_message' || evType === 'chat_status' || evType === 'chat_history') && this.dlgChat && this.dlgChat.open) {
             this._renderChatDialog();
+          }
+          if ((evType === 'chat_message' || evType === 'chat_history') && this.arenaChatDrawer && !this.arenaChatDrawer.classList.contains('hidden')) {
+            this._renderArenaChatFeed();
+          }
+          if (evType === 'moderation') {
+            this._updateChatModerationUI();
+            this._updateArenaVoiceUI();
+            if (this.arenaChatDrawer && !this.arenaChatDrawer.classList.contains('hidden')) {
+              this._renderArenaChatFeed();
+            }
+            if (this.social.moderation && this.social.moderation.canVoice === false && this.mode !== 'home') {
+              const msg = this._formatModerationBanner(this.social.moderation);
+              if (msg) this._showArenaVoiceToast(msg, true);
+            }
           }
           if (evType === 'friends' && this.dlgFriends && this.dlgFriends.open) {
             this._renderFriendsDialog();
@@ -6439,15 +7316,171 @@ window.PI_CONFIG = {
             text,
             this.save.clanName,
             this.save.clanEmblem,
-            this.social.activeDmFriendId
+            this.social.activeDmFriendId,
+            this.social.activeMatchRoom
           );
           this.sound.playSelect();
           this._renderChatDialog();
         } catch (err) {
           inp.value = text;
           this._showChatFeedback((err && err.message) || this.t('chatErrSend'), 'err');
+          this._updateChatModerationUI();
         }
       });
+
+      // Arena Match Chat Drawer, WebRTC Voice & Report Player
+      const btnArenaChat = document.getElementById('btn-arena-chat');
+      const btnArenaChatClose = document.getElementById('btn-arena-chat-close');
+      const arenaChatForm = document.getElementById('arena-chat-form');
+      if (btnArenaChat && this.arenaChatDrawer) {
+        btnArenaChat.addEventListener('click', () => {
+          this.sound.playSelect();
+          const willOpen = this.arenaChatDrawer.classList.contains('hidden');
+          this.arenaChatDrawer.classList.toggle('hidden', !willOpen);
+          if (willOpen && this.social) {
+            this.social.loadHistory('match', this.save.clanName, null, this.social.activeMatchRoom).then(() => {
+              this._renderArenaChatFeed();
+            });
+            this._renderArenaChatFeed();
+          }
+        });
+      }
+      if (btnArenaChatClose && this.arenaChatDrawer) {
+        btnArenaChatClose.addEventListener('click', () => this.arenaChatDrawer.classList.add('hidden'));
+      }
+      document.querySelectorAll('[data-arena-emote]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('arena-chat-input');
+          if (!inp) return;
+          inp.value = `${inp.value}${inp.value && !inp.value.endsWith(' ') ? ' ' : ''}${btn.getAttribute('data-arena-emote')}`;
+          inp.focus();
+        });
+      });
+      if (arenaChatForm) {
+        arenaChatForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!this.social) return;
+          const inp = document.getElementById('arena-chat-input');
+          const text = inp ? inp.value.trim() : '';
+          if (!text) return;
+          this._clearArenaChatFeedback();
+          inp.value = '';
+          try {
+            await this.social.sendMessage(
+              'match',
+              text,
+              this.save.clanName,
+              this.save.clanEmblem,
+              null,
+              this.social.activeMatchRoom
+            );
+            this.sound.playSelect();
+            this._renderArenaChatFeed();
+          } catch (err) {
+            inp.value = text;
+            const msg = (err && err.message) || this.t('chatErrSend');
+            this._showArenaChatFeedback(msg, 'err');
+            this._showArenaVoiceToast(msg, true);
+            this._updateArenaVoiceUI();
+          }
+        });
+      }
+
+      if (this.btnArenaVoice) {
+        this.btnArenaVoice.addEventListener('click', async () => {
+          if (!this.social || !this.social.voice) return;
+          this.sound.playSelect();
+          try {
+            await this.social.voice.toggle(this.social.activeMatchRoom);
+            this._updateArenaVoiceUI();
+            if (this.social.voice.state === 'live') {
+              this._showArenaVoiceToast(`🎙️ ${this.t('arenaVoiceOn')}`, false);
+            }
+          } catch (err) {
+            this._updateArenaVoiceUI();
+            this._showArenaVoiceToast((err && err.message) || this.t('arenaVoiceBlocked'), true);
+          }
+        });
+      }
+
+      const btnArenaReport = document.getElementById('btn-arena-report');
+      if (btnArenaReport) {
+        btnArenaReport.addEventListener('click', () => {
+          this.sound.playSelect();
+          this.openReportDialog('', null, 'arena');
+        });
+      }
+
+      const reportForm = document.getElementById('report-form');
+      if (reportForm) {
+        reportForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!this.social) return;
+          const target = document.getElementById('report-target-input').value.trim();
+          const reason = document.getElementById('report-reason-select').value;
+          const details = document.getElementById('report-details-input').value.trim();
+          const fb = document.getElementById('report-feedback');
+          const subBtn = document.getElementById('btn-report-submit');
+          subBtn.disabled = true;
+          try {
+            const res = await this.social.reportPlayer({
+              targetUsername: target,
+              targetId: this._reportTargetId,
+              reason,
+              channel: this._reportChannel || 'arena',
+              details
+            });
+            this.sound.playUpgrade();
+            const txt = res.autoSuspended
+              ? this.t('reportSentSuspended', { user: res.targetUsername })
+              : this.t('reportSentOk', { user: res.targetUsername });
+            if (fb) {
+              fb.textContent = txt;
+              fb.className = 'shop-feedback ok';
+            }
+            if (this.mode !== 'home') this._showArenaVoiceToast(txt, false);
+          } catch (err) {
+            if (fb) {
+              fb.textContent = (err && err.message) || this.t('authErrServer');
+              fb.className = 'shop-feedback err';
+            }
+          } finally {
+            subBtn.disabled = false;
+          }
+        });
+      }
+
+      // Admin Moderation Console Controls
+      const btnAuthMod = document.getElementById('btn-auth-open-mod');
+      const btnChatMod = document.getElementById('btn-chat-open-mod');
+      if (btnAuthMod) {
+        btnAuthMod.addEventListener('click', () => {
+          if (this.dlgAuth && this.dlgAuth.open) this.dlgAuth.close();
+          this._openModerationConsole();
+        });
+      }
+      if (btnChatMod) {
+        btnChatMod.addEventListener('click', () => {
+          if (this.dlgChat && this.dlgChat.open) this.dlgChat.close();
+          this._openModerationConsole();
+        });
+      }
+      const btnModRefresh = document.getElementById('btn-mod-refresh');
+      const btnModBan = document.getElementById('btn-mod-ban');
+      const btnModUnblock = document.getElementById('btn-mod-unblock');
+      if (btnModRefresh) btnModRefresh.addEventListener('click', () => this._refreshModerationConsole());
+      if (btnModBan) {
+        btnModBan.addEventListener('click', () => {
+          const val = document.getElementById('mod-admin-target').value.trim().replace(/^@+/, '');
+          if (val) this._runAdminModAction(val, null, 'ban');
+        });
+      }
+      if (btnModUnblock) {
+        btnModUnblock.addEventListener('click', () => {
+          const val = document.getElementById('mod-admin-target').value.trim().replace(/^@+/, '');
+          if (val) this._runAdminModAction(val, null, 'unblock');
+        });
+      }
 
       // Friends search form
       document.getElementById('friends-search-form').addEventListener('submit', async (e) => {
@@ -6705,11 +7738,39 @@ window.PI_CONFIG = {
       setText('dialog-chat-title', 'chatTitle');
       setText('chat-tab-global', 'chatTabGlobal');
       setText('chat-tab-clan', 'chatTabClan');
+      setText('chat-tab-match', 'chatTabMatch');
       setText('chat-tab-dm', 'chatTabDm');
       setText('btn-chat-send', 'chatSendBtn');
       setText('lbl-chat-select-friend', 'chatSelectFriend');
       setText('lbl-chat-pi-gate', 'chatPiLoginRequired');
       setText('lbl-chat-pi-btn', 'authPiBtn');
+      setText('lbl-arena-chat-btn', 'chatTabMatch');
+      setText('lbl-arena-voice-btn', 'arenaVoiceBtn');
+      setText('lbl-arena-report-btn', 'arenaReportBtn');
+      setText('lbl-arena-chat-title', 'arenaChatTitle');
+      setText('btn-arena-chat-send', 'chatSendBtn');
+
+      setText('btn-auth-open-mod', 'modAdminBtn');
+      setText('dialog-report-title', 'reportTitle');
+      setText('report-intro', 'reportIntro');
+      setText('lbl-report-target', 'reportTargetLabel');
+      setText('lbl-report-reason', 'reportReasonLabel');
+      setText('opt-rep-hate', 'reportReasonHate');
+      setText('opt-rep-homo', 'reportReasonHomophobia');
+      setText('opt-rep-voice', 'reportReasonVoice');
+      setText('opt-rep-harass', 'reportReasonHarassment');
+      setText('opt-rep-prof', 'reportReasonProfanity');
+      setText('lbl-report-details', 'reportDetailsLabel');
+      setText('btn-report-cancel', 'cancelBtn');
+      setText('btn-report-submit', 'reportSubmitBtn');
+
+      setText('dialog-moderation-title', 'modTitle');
+      setText('mod-intro', 'modIntro');
+      setText('lbl-mod-target', 'modTargetLabel');
+      setText('btn-mod-ban', 'modBanBtn');
+      setText('btn-mod-unblock', 'modUnblockBtn');
+      setText('btn-mod-refresh', 'modRefreshBtn');
+      setText('btn-mod-close', 'closeBtn');
 
       setText('dialog-friends-title', 'friendsTitle');
       setText('lbl-friends-code', 'friendsMyCode');
@@ -6726,14 +7787,22 @@ window.PI_CONFIG = {
       const signPass = document.getElementById('signup-password');
       const socialNick = document.getElementById('social-nick-input');
       const chatInp = document.getElementById('chat-input');
+      const arenaChatInp = document.getElementById('arena-chat-input');
       const friendSearch = document.getElementById('friends-search-input');
+      const repTarget = document.getElementById('report-target-input');
+      const repDetails = document.getElementById('report-details-input');
+      const modTarget = document.getElementById('mod-admin-target');
       if (loginUser) loginUser.placeholder = this.t('authUsernamePlaceholder');
       if (signUser) signUser.placeholder = this.t('authUsernamePlaceholder');
       if (loginPass) loginPass.placeholder = this.t('authPasswordPlaceholder');
       if (signPass) signPass.placeholder = this.t('authPasswordPlaceholder');
       if (socialNick) socialNick.placeholder = this.t('authSocialNickPlaceholder');
       if (chatInp) chatInp.placeholder = this.t('chatPlaceholder');
+      if (arenaChatInp) arenaChatInp.placeholder = this.t('chatPlaceholderMatch');
       if (friendSearch) friendSearch.placeholder = this.t('friendsSearchPlaceholder');
+      if (repTarget) repTarget.placeholder = this.t('reportTargetPlaceholder');
+      if (repDetails) repDetails.placeholder = this.t('reportDetailsPlaceholder');
+      if (modTarget) modTarget.placeholder = this.t('modTargetPlaceholder');
 
       document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
         const inp = document.getElementById(btn.getAttribute('data-toggle-pass'));
@@ -7215,6 +8284,8 @@ window.PI_CONFIG = {
         const modeText = this.t(modeKey);
         modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
         modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
+        const modBtn = document.getElementById('btn-auth-open-mod');
+        if (modBtn) modBtn.classList.toggle('hidden', !user.isAdmin);
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
       } else if (!exclusive && this._socialProvider && socialView) {
         profView.classList.add('hidden');
@@ -7307,6 +8378,9 @@ window.PI_CONFIG = {
       if (chatReactsEl) chatReactsEl.classList.toggle('hidden', chatGated);
       if (chatFormEl) chatFormEl.classList.toggle('hidden', chatGated);
 
+      const chatModBtn = document.getElementById('btn-chat-open-mod');
+      if (chatModBtn) chatModBtn.classList.toggle('hidden', !(chatMe && chatMe.isAdmin));
+
       const statusPill = document.getElementById('chat-status-pill');
       if (statusPill) {
         const isLive = this.social.liveConnected;
@@ -7321,14 +8395,18 @@ window.PI_CONFIG = {
       if (chatInp) {
         chatInp.placeholder = chan === 'dm'
           ? this.t('chatPlaceholderDm')
-          : chan === 'clan'
-            ? this.t('chatPlaceholderClan')
-            : this.t('chatPlaceholderGlobal');
+          : chan === 'match'
+            ? this.t('chatPlaceholderMatch')
+            : chan === 'clan'
+              ? this.t('chatPlaceholderClan')
+              : this.t('chatPlaceholderGlobal');
       }
 
       document.querySelectorAll('[data-chat-tab]').forEach((t) => {
         t.setAttribute('aria-selected', String(t.getAttribute('data-chat-tab') === chan));
       });
+
+      this._updateChatModerationUI();
 
       const dmBar = document.getElementById('chat-dm-bar');
       const dmFriends = document.getElementById('chat-dm-friends');
@@ -7392,21 +8470,33 @@ window.PI_CONFIG = {
 
           author.append(emb, uname, clan);
 
-          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel') && !friends.some((f) => f.username === m.fromName)) {
-            const addBtn = document.createElement('button');
-            addBtn.type = 'button';
-            addBtn.className = 'chat-add-btn';
-            addBtn.textContent = this.t('chatAddFriendTip');
-            addBtn.addEventListener('click', async () => {
-              try {
-                await this.social.addFriend(m.fromName);
-                this.sound.playUpgrade();
-                this._renderChatDialog();
-              } catch {
-                // Ignore if guest or not found
-              }
+          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel')) {
+            if (!friends.some((f) => f.username === m.fromName)) {
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.className = 'chat-add-btn';
+              addBtn.textContent = this.t('chatAddFriendTip');
+              addBtn.addEventListener('click', async () => {
+                try {
+                  await this.social.addFriend(m.fromName);
+                  this.sound.playUpgrade();
+                  this._renderChatDialog();
+                } catch {
+                  // Ignore if guest or not found
+                }
+              });
+              author.appendChild(addBtn);
+            }
+
+            const repBtn = document.createElement('button');
+            repBtn.type = 'button';
+            repBtn.className = 'chat-add-btn';
+            repBtn.title = this.t('arenaReportBtn');
+            repBtn.textContent = '🚨';
+            repBtn.addEventListener('click', () => {
+              this.openReportDialog(m.fromName, m.fromId || null, chan);
             });
-            author.appendChild(addBtn);
+            author.appendChild(repBtn);
           }
 
           const time = document.createElement('span');
@@ -7424,6 +8514,288 @@ window.PI_CONFIG = {
           feed.appendChild(card);
         });
         feed.scrollTop = feed.scrollHeight;
+      }
+    }
+
+    _formatModerationBanner(mod) {
+      if (!mod || mod.canChat !== false) return '';
+      if (mod.permanentBan) return `⛔ ${this.t('modStatusBanned')}`;
+      if (mod.autoSuspended) return `🚨 ${this.t('modStatusSuspended')}`;
+      const min = Math.max(1, Math.ceil(Number(mod.remainingMs || 0) / 60000));
+      if (mod.restriction === 'block_24h') {
+        const hrs = Math.max(1, Math.ceil(min / 60));
+        return `🚫 ${this.t('modStatusBlocked24')} (${hrs}h)`;
+      }
+      if (mod.restriction === 'mute_15m') {
+        return `🔇 ${this.t('modStatusMuted')} (${min} min)`;
+      }
+      return '';
+    }
+
+    _updateChatModerationUI() {
+      if (!this.social) return;
+      const mod = this.social.moderation;
+      const msg = this._formatModerationBanner(mod);
+      const banner = document.getElementById('chat-mod-banner');
+      if (banner) {
+        banner.textContent = msg;
+        banner.classList.toggle('hidden', !msg);
+      }
+      const locked = Boolean(mod && mod.canChat === false);
+      const chatInp = document.getElementById('chat-input');
+      const chatBtn = document.getElementById('btn-chat-send');
+      const arenaInp = document.getElementById('arena-chat-input');
+      const arenaBtn = document.getElementById('btn-arena-chat-send');
+      if (chatInp) chatInp.disabled = locked;
+      if (chatBtn) chatBtn.disabled = locked;
+      if (arenaInp) arenaInp.disabled = locked;
+      if (arenaBtn) arenaBtn.disabled = locked;
+      if (!locked) {
+        this._clearArenaChatFeedback();
+      }
+    }
+
+    _showArenaChatFeedback(msg, kind = 'err') {
+      const el = document.getElementById('arena-chat-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `shop-feedback ${kind}`;
+    }
+
+    _clearArenaChatFeedback() {
+      const el = document.getElementById('arena-chat-feedback');
+      if (!el) return;
+      el.textContent = '';
+      el.className = 'shop-feedback hidden';
+    }
+
+    _showArenaVoiceToast(msg, isErr = false) {
+      const el = document.getElementById('arena-voice-toast');
+      if (!el) return;
+      if (this._voiceToastTimer) clearTimeout(this._voiceToastTimer);
+      el.textContent = msg;
+      el.className = `arena-voice-toast ${isErr ? 'is-err' : ''}`;
+      this._voiceToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 4200);
+    }
+
+    _updateArenaVoiceUI() {
+      if (!this.social || !this.social.voice) return;
+      const voice = this.social.voice;
+      const mod = this.social.moderation;
+      const blocked = Boolean(mod && mod.canVoice === false) || voice.state === 'blocked';
+      const active = voice.state === 'live' || voice.state === 'connecting';
+
+      if (this.btnArenaVoice) {
+        this.btnArenaVoice.classList.toggle('is-active', active && !blocked);
+        this.btnArenaVoice.classList.toggle('is-blocked', blocked);
+      }
+      const pill = document.getElementById('arena-voice-pill');
+      if (pill) {
+        pill.classList.toggle('live', active && !blocked);
+        pill.textContent = blocked
+          ? `🚫 ${this.t('arenaVoiceMuted')}`
+          : active
+            ? `🎙️ ${this.t('arenaVoiceOn')}`
+            : `🎙️ ${this.t('arenaVoiceBtn')}`;
+      }
+    }
+
+    _renderArenaChatFeed() {
+      const feed = document.getElementById('arena-chat-feed');
+      if (!feed || !this.social) return;
+      const msgs = this.social.getMessagesFor('match');
+      const me = this.social.getUser();
+      const myId = me ? me.id : 'guest';
+      feed.innerHTML = '';
+      if (msgs.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'chat-empty';
+        empty.textContent = this.t('chatEmpty');
+        feed.appendChild(empty);
+      } else {
+        msgs.forEach((m) => {
+          const card = document.createElement('div');
+          const isMine = m.fromId && m.fromId === myId;
+          card.className = `chat-msg ${isMine ? 'mine' : ''}`;
+          const head = document.createElement('div');
+          head.className = 'chat-msg-head';
+          const who = document.createElement('strong');
+          who.textContent = `${m.fromEmblem || '🛡️'} @${m.fromName || this.t('chatGuestLabel')}`;
+          head.appendChild(who);
+          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel')) {
+            const rep = document.createElement('button');
+            rep.type = 'button';
+            rep.className = 'chat-add-btn';
+            rep.textContent = '🚨';
+            rep.title = this.t('arenaReportBtn');
+            rep.addEventListener('click', () => this.openReportDialog(m.fromName, m.fromId || null, 'match'));
+            head.appendChild(rep);
+          }
+          const body = document.createElement('p');
+          body.className = 'chat-msg-body';
+          body.textContent = m.text;
+          card.append(head, body);
+          feed.appendChild(card);
+        });
+        feed.scrollTop = feed.scrollHeight;
+      }
+      const modBanner = this._formatModerationBanner(this.social.moderation);
+      if (modBanner) this._showArenaChatFeedback(modBanner, 'err');
+    }
+
+    openReportDialog(targetName = '', targetId = null, channel = 'arena') {
+      if (!this.dlgReport) return;
+      this._reportTargetId = targetId || null;
+      this._reportChannel = channel || 'arena';
+      const fallbackOpp = this._friendlyOpponent
+        ? this._friendlyOpponent.username
+        : (this.mode !== 'home' && this.rival ? this.t(`rivals.${this.rival.id}.name`) : '');
+      const inp = document.getElementById('report-target-input');
+      const det = document.getElementById('report-details-input');
+      const fb = document.getElementById('report-feedback');
+      if (inp) inp.value = (targetName || fallbackOpp || '').replace(/^@+/, '');
+      if (det) det.value = '';
+      if (fb) {
+        fb.textContent = '';
+        fb.className = 'shop-feedback hidden';
+      }
+      if (!this.dlgReport.open) this.dlgReport.showModal();
+    }
+
+    async _openModerationConsole() {
+      const user = this.social ? this.social.getUser() : null;
+      if (!user || !user.isAdmin || !this.dlgModeration) return;
+      const fb = document.getElementById('mod-admin-feedback');
+      if (fb) {
+        fb.textContent = '';
+        fb.className = 'shop-feedback hidden';
+      }
+      if (!this.dlgModeration.open) this.dlgModeration.showModal();
+      await this._refreshModerationConsole();
+    }
+
+    async _refreshModerationConsole() {
+      const fb = document.getElementById('mod-admin-feedback');
+      try {
+        const dash = await this.social.fetchAdminModeration();
+        this._renderModerationConsole(dash);
+      } catch (err) {
+        if (fb) {
+          fb.textContent = (err && err.message) || this.t('authErrServer');
+          fb.className = 'shop-feedback err';
+        }
+      }
+    }
+
+    async _runAdminModAction(targetUsername, targetId, action) {
+      const fb = document.getElementById('mod-admin-feedback');
+      try {
+        await this.social.adminModerationAction({ targetUsername, targetId, action });
+        this.sound.playUpgrade();
+        if (fb) {
+          fb.textContent = action === 'unblock'
+            ? `✅ @${targetUsername} desbloqueado.`
+            : `⛔ @${targetUsername} banido do chat e da voz.`;
+          fb.className = 'shop-feedback ok';
+        }
+        await this._refreshModerationConsole();
+      } catch (err) {
+        if (fb) {
+          fb.textContent = (err && err.message) || this.t('authErrServer');
+          fb.className = 'shop-feedback err';
+        }
+      }
+    }
+
+    _renderModerationConsole(dash) {
+      const records = (dash && dash.records) || [];
+      const logs = (dash && dash.logs) || [];
+      const recHead = document.getElementById('mod-records-heading');
+      const logHead = document.getElementById('mod-logs-heading');
+      const recList = document.getElementById('mod-records-list');
+      const logList = document.getElementById('mod-logs-list');
+
+      if (recHead) recHead.textContent = this.t('modRecordsHeading', { n: records.length });
+      if (logHead) logHead.textContent = this.t('modLogsHeading', { n: logs.length });
+
+      if (recList) {
+        recList.innerHTML = '';
+        if (records.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'dialog-intro';
+          p.textContent = this.t('modNoRecords');
+          recList.appendChild(p);
+        } else {
+          records.forEach((rec) => {
+            const row = document.createElement('div');
+            row.className = 'mod-row';
+            const meta = document.createElement('div');
+            meta.className = 'mod-row-meta';
+
+            const top = document.createElement('strong');
+            top.textContent = `@${rec.username}`;
+            const pill = document.createElement('span');
+            let statusTxt = this.t('modStatusClean');
+            let pillCls = 'is-ok';
+            if (rec.permanentBan) { statusTxt = this.t('modStatusBanned'); pillCls = 'is-ban'; }
+            else if (rec.autoSuspended) { statusTxt = this.t('modStatusSuspended'); pillCls = 'is-ban'; }
+            else if (rec.restriction === 'block_24h') { statusTxt = this.t('modStatusBlocked24'); pillCls = 'is-ban'; }
+            else if (rec.restriction === 'mute_15m') { statusTxt = this.t('modStatusMuted'); pillCls = 'is-mute'; }
+            pill.className = `mod-pill ${pillCls}`;
+            pill.textContent = statusTxt;
+            top.appendChild(pill);
+
+            const sub = document.createElement('span');
+            sub.textContent = `Strikes: ${rec.strikes} · Denúncias: ${rec.reportsCount}`;
+            meta.append(top, sub);
+
+            const btns = document.createElement('div');
+            btns.className = 'friend-btns';
+
+            const unblockBtn = document.createElement('button');
+            unblockBtn.type = 'button';
+            unblockBtn.className = 'btn-mini btn-mini-green';
+            unblockBtn.textContent = this.t('modUnblockBtn');
+            unblockBtn.addEventListener('click', () => this._runAdminModAction(rec.username, rec.userId, 'unblock'));
+
+            const banBtn = document.createElement('button');
+            banBtn.type = 'button';
+            banBtn.className = 'btn-mini btn-mini-danger';
+            banBtn.textContent = this.t('modBanBtn');
+            banBtn.addEventListener('click', () => this._runAdminModAction(rec.username, rec.userId, 'ban'));
+
+            btns.append(unblockBtn, banBtn);
+            row.append(meta, btns);
+            recList.appendChild(row);
+          });
+        }
+      }
+
+      if (logList) {
+        logList.innerHTML = '';
+        if (logs.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'dialog-intro';
+          p.textContent = this.t('modNoLogs');
+          logList.appendChild(p);
+        } else {
+          logs.forEach((entry) => {
+            const row = document.createElement('div');
+            row.className = 'mod-row';
+            const meta = document.createElement('div');
+            meta.className = 'mod-row-meta';
+            const dt = new Date(entry.ts || Date.now()).toLocaleString();
+            const top = document.createElement('strong');
+            top.textContent = `@${entry.username} · ${entry.action} (Strike ${entry.strike || 0})`;
+            const sub = document.createElement('span');
+            sub.textContent = `[${dt}] [${entry.channel}] ${entry.reason || ''} — "${entry.snippet || ''}"`;
+            meta.append(top, sub);
+            row.appendChild(meta);
+            logList.appendChild(row);
+          });
+        }
       }
     }
 
@@ -8020,6 +9392,24 @@ window.PI_CONFIG = {
       this._showBanner(`⚔️ ${enemyDisplayName}`, 1.7);
       this.sound.playBattleStart();
 
+      if (this.arenaChatDrawer) this.arenaChatDrawer.classList.add('hidden');
+      this._clearArenaChatFeedback();
+      if (this.social) {
+        let roomKey = 'arena_geral';
+        if (this._friendlyOpponent) {
+          const me = this.social.getUser();
+          const a = (me && me.id) || this.social.guestCode || 'p1';
+          const b = this._friendlyOpponent.id || this._friendlyOpponent.username || 'p2';
+          roomKey = [String(a), String(b)].sort().join('_').replace(/[^a-zA-Z0-9_-]/g, '');
+        }
+        this.social.setMatchRoom(roomKey, this.save.clanName);
+        this.social.loadHistory('match', this.save.clanName, null, roomKey).then(() => {
+          this._renderArenaChatFeed();
+        });
+        this.social.refreshModerationStatus().then(() => this._updateArenaVoiceUI());
+      }
+      this._updateArenaVoiceUI();
+
       this.lastTs = performance.now();
       if (this.rafId) cancelAnimationFrame(this.rafId);
       this.rafId = requestAnimationFrame((ts) => this._loop(ts));
@@ -8042,6 +9432,10 @@ window.PI_CONFIG = {
     goHome() {
       this.mode = 'home';
       this._cancelDrag();
+      if (this.arenaChatDrawer) this.arenaChatDrawer.classList.add('hidden');
+      if (this.social && this.social.voice) {
+        this.social.voice.stop();
+      }
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;

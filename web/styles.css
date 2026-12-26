@@ -2444,3 +2444,232 @@ kbd {
   line-height: 1.35;
 }
 
+/* ========== ARENA MATCH CHAT, WEBRTC VOICE & REPORT ========== */
+.arena-comms-bar {
+  position: absolute;
+  top: 0.36rem;
+  left: 0.38rem;
+  right: 0.38rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.arena-comms-group {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  pointer-events: auto;
+}
+
+.arena-comms-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 32px;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold-dark);
+  background: rgba(24, 38, 28, 0.84);
+  color: var(--parchment);
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+
+.arena-comms-btn.is-active {
+  background: rgba(22, 101, 52, 0.92);
+  border-color: #86efac;
+  color: #ecfdf5;
+}
+
+.arena-comms-btn.is-blocked {
+  background: rgba(127, 29, 29, 0.9);
+  border-color: #fca5a5;
+  color: #fee2e2;
+}
+
+.arena-report-btn {
+  border-color: rgba(248, 113, 113, 0.72);
+  background: rgba(68, 20, 20, 0.84);
+  color: #fee2e2;
+}
+
+.arena-voice-toast {
+  position: absolute;
+  top: 2.55rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 1.5rem);
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.92);
+  border: 1.5px solid var(--gold);
+  color: #fef3c7;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-align: center;
+  z-index: 8;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.arena-voice-toast.is-err {
+  background: rgba(127, 29, 29, 0.95);
+  border-color: #fca5a5;
+  color: #fee2e2;
+}
+
+.arena-chat-drawer {
+  position: absolute;
+  top: 2.6rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  max-height: min(320px, 68%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.55rem;
+  background: rgba(246, 238, 220, 0.96);
+  border: 2.5px solid var(--gold-dark);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  z-index: 9;
+  color: var(--parchment-ink);
+}
+
+.arena-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.arena-chat-head strong {
+  font-size: 0.88rem;
+  color: var(--wood-dark);
+}
+
+.arena-chat-feed {
+  flex: 1 1 auto;
+  min-height: 96px;
+  max-height: 155px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  background: rgba(255, 253, 248, 0.9);
+  border: 1.5px solid #cbb58a;
+  border-radius: 10px;
+}
+
+.arena-chat-emotes {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.btn-danger-action {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border-color: #fecaca;
+}
+
+/* ========== MODERATION ADMIN DIALOG ========== */
+.btn-mod-admin {
+  border-color: var(--gold-dark);
+  background: linear-gradient(180deg, #fff5d6, #e9cd83);
+  color: #3a2304;
+}
+
+.mod-action-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+}
+
+.mod-action-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.mod-action-row .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 195px;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.mod-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  background: rgba(255, 252, 244, 0.92);
+  border: 1.5px solid #cbb58a;
+  border-radius: 10px;
+  padding: 0.42rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.mod-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.mod-row-meta strong {
+  color: var(--wood-dark);
+  font-size: 0.82rem;
+}
+
+.mod-row-meta span {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  overflow-wrap: break-word;
+}
+
+.mod-pill {
+  display: inline-block;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 800;
+  margin-left: 0.25rem;
+}
+
+.mod-pill.is-ban {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #f87171;
+}
+
+.mod-pill.is-mute {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.mod-pill.is-ok {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #4ade80;
+}
+
+
