@@ -21,10 +21,10 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/compiled" "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$DIST_DIR"
 rm -rf "$SRC_DIR/assets"
 mkdir -p "$SRC_DIR/assets/icons" "$SRC_DIR/assets/sprites"
-cp "$WEB_DIR/index.html" "$WEB_DIR/styles.css" "$WEB_DIR/i18n.js" "$WEB_DIR/pi-config.js" "$WEB_DIR/pi-bridge.js" "$WEB_DIR/social.js" "$WEB_DIR/audio.js" "$WEB_DIR/game.js" "$SRC_DIR/assets/"
+cp "$WEB_DIR/index.html" "$WEB_DIR/styles.css" "$WEB_DIR/i18n.js" "$WEB_DIR/pi-config.js" "$WEB_DIR/pi-bridge.js" "$WEB_DIR/social.js" "$WEB_DIR/audio.js" "$WEB_DIR/game.js" "$ROOT_DIR/apk-fiat.js" "$SRC_DIR/assets/"
 cp "$WEB_DIR/icons/favicon-64.png" "$WEB_DIR/icons/icon-192.png" "$WEB_DIR/icons/apple-touch-icon.png" "$SRC_DIR/assets/icons/"
 cp "$WEB_DIR/sprites/"*.png "$SRC_DIR/assets/sprites/"
-# Remove service worker registration & external CDN Pi SDK inside APK offline assets
+# Remove service worker registration & external CDN Pi SDK inside APK offline assets and inject APK-only PagBank addon
 python3 - "$SRC_DIR/assets/index.html" <<'PY'
 import sys, pathlib
 p = pathlib.Path(sys.argv[1])
@@ -35,6 +35,7 @@ if start != -1:
     txt = txt[:start] + txt[end:]
 txt = txt.replace('  <link rel="manifest" href="./manifest.webmanifest" />\n', '')
 txt = txt.replace('  <script src="https://sdk.minepi.com/pi-sdk.js"></script>\n', '')
+txt = txt.replace('  <script src="./game.js?v=15"></script>', '  <script src="./game.js?v=15"></script>\n  <script src="./apk-fiat.js"></script>')
 p.write_text(txt, encoding="utf-8")
 PY
 

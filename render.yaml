@@ -17,5 +17,12 @@ services:
         sync: false
       - key: ADMIN_USERS
         sync: false
+      - key: PAGBANK_TOKEN
+        sync: false
+      - key: PAGBANK_ENV
+        value: "sandbox"
+      - key: PAGBANK_PUBLIC_KEY
+        sync: false
       - key: CORS_ORIGIN
         value: "*"
+

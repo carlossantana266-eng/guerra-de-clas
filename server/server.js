@@ -7,6 +7,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { ModerationStore } = require('./moderation');
+const {
+  FIAT_CATALOG,
+  FiatOrderStore,
+  getPagBankConfig,
+  getFiatCatalogList,
+  validateApkRequest,
+  sanitizeCustomer,
+  sanitizeCard,
+  buildPixOrderPayload,
+  buildCardOrderPayload,
+  pagbankRequest,
+  getOrCreatePublicKey,
+  extractPagBankSummary,
+  verifyWebhookSignature
+} = require('./pagbank');
 
 const PORT = Number(process.env.PORT || 8787);
 const PI_API_KEY = (process.env.PI_API_KEY || '').trim();
@@ -29,10 +44,12 @@ const ADMIN_USERS_SET = new Set(
 const WEB_DIR = path.resolve(__dirname, '../web');
 const DATA_DIR = path.resolve(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const FIAT_ORDERS_FILE = path.join(DATA_DIR, 'fiat-orders.json');
 const SOCIAL_FILE = path.join(DATA_DIR, 'social.json');
 const MODERATION_FILE = path.join(DATA_DIR, 'moderation.json');
 const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 const modStore = new ModerationStore(MODERATION_FILE);
+const fiatStore = new FiatOrderStore(FIAT_ORDERS_FILE);
 
 function cleanMatchRoom(raw) {
   const clean = String(raw || 'arena_geral')
@@ -354,6 +371,17 @@ function publicUser(u, onlineIds, includeAdminDetails = false) {
   };
   if (includeAdminDetails) {
     base.isAdmin = isAdmin;
+    const ent = u.fiatEntitlements && typeof u.fiatEntitlements === 'object' ? u.fiatEntitlements : null;
+    if (ent) {
+      base.fiatEntitlements = {
+        goldGranted: Number(ent.goldGranted || 0),
+        ownedItems: Array.isArray(ent.ownedItems) ? [...ent.ownedItems] : [],
+        unlockedEmblems: Array.isArray(ent.unlockedEmblems) ? [...ent.unlockedEmblems] : [],
+        goldBoostPct: Number(ent.goldBoostPct || 0),
+        vipFrame: Boolean(ent.vipFrame),
+        paidOrderIds: Array.isArray(ent.paidOrderIds) ? [...ent.paidOrderIds] : []
+      };
+    }
     if (isAdmin) {
       base.ownedItems = [...ADMIN_GRANT_ITEMS];
       base.unlockedEmblems = [...ADMIN_GRANT_EMBLEMS];
@@ -422,7 +450,11 @@ function broadcastRtcSignal(packet, senderKey) {
 function notifyUsers(userIds, event, payload) {
   const targets = new Set(userIds.filter(Boolean));
   for (const client of sseClients) {
-    if ((client.userId && targets.has(client.userId)) || (client.subjectKey && targets.has(client.subjectKey))) {
+    if (
+      (client.userId && targets.has(client.userId)) ||
+      (client.subjectKey && targets.has(client.subjectKey)) ||
+      (client.accountKey && targets.has(client.accountKey))
+    ) {
       sendSseEvent(client.res, event, payload);
     }
   }
@@ -450,13 +482,13 @@ function sendJson(res, status, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': CORS_ORIGIN,
     'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-GDC-Client,X-GDC-Platform,X-GDC-Runtime',
     'Cache-Control': 'no-store'
   });
   res.end(JSON.stringify(data));
 }
 
-function readJsonBody(req) {
+function readJsonBodyWithRaw(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -471,14 +503,144 @@ function readJsonBody(req) {
     });
     req.on('end', () => {
       try {
-        const raw = Buffer.concat(chunks).toString('utf8');
-        resolve(raw ? JSON.parse(raw) : {});
+        const rawBody = Buffer.concat(chunks).toString('utf8');
+        const data = rawBody ? JSON.parse(rawBody) : {};
+        resolve({ rawBody, data });
       } catch {
         reject(new Error('JSON inválido.'));
       }
     });
     req.on('error', reject);
   });
+}
+
+async function readJsonBody(req) {
+  const { data } = await readJsonBodyWithRaw(req);
+  return data;
+}
+
+function sanitizeFiatOrderForClient(order) {
+  if (!order) return null;
+  return {
+    id: order.id,
+    pagbankOrderId: order.pagbankOrderId || '',
+    referenceId: order.referenceId || '',
+    chargeId: order.chargeId || '',
+    itemId: order.itemId,
+    itemName: order.itemName,
+    amountCents: order.amountCents,
+    priceLabel: order.priceLabel,
+    method: order.method,
+    status: order.status,
+    env: order.env || 'sandbox',
+    fulfilled: Boolean(order.fulfilled),
+    claimedByClient: Boolean(order.claimedByClient),
+    pixCopyPaste: order.pixCopyPaste || '',
+    pixQrImageUrl: order.pixQrImageUrl || '',
+    pixQrDataUrl: order.pixQrDataUrl || '',
+    pixExpiresAt: order.pixExpiresAt || '',
+    paymentResponseMessage: order.paymentResponseMessage || '',
+    paidAt: order.paidAt || '',
+    fulfilledAt: order.fulfilledAt || '',
+    createdAt: order.createdAt || ''
+  };
+}
+
+async function fetchPixQrDataUrl(qrUrl, token) {
+  if (!qrUrl || typeof qrUrl !== 'string') return '';
+  try {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetch(qrUrl, { headers, signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return '';
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > 512 * 1024) return '';
+    const ctype = res.headers.get('content-type') || 'image/png';
+    if (ctype.includes('text/plain')) {
+      const txt = buf.toString('utf8').trim();
+      return txt.startsWith('data:') ? txt : `data:image/png;base64,${txt}`;
+    }
+    return `data:${ctype.split(';')[0]};base64,${buf.toString('base64')}`;
+  } catch {
+    return '';
+  }
+}
+
+function fulfillFiatOrder(order, summary) {
+  if (!order) return { order: null, newlyFulfilled: false };
+  const nextStatus = String((summary && summary.status) || order.status || 'WAITING').toUpperCase();
+  order.status = nextStatus;
+  if (summary) {
+    if (summary.pagbankOrderId) order.pagbankOrderId = summary.pagbankOrderId;
+    if (summary.chargeId) order.chargeId = summary.chargeId;
+    if (summary.paymentResponseMessage) order.paymentResponseMessage = summary.paymentResponseMessage;
+    if (summary.pixCopyPaste) order.pixCopyPaste = summary.pixCopyPaste;
+    if (summary.pixQrImageUrl) order.pixQrImageUrl = summary.pixQrImageUrl;
+    if (summary.pixExpiresAt) order.pixExpiresAt = summary.pixExpiresAt;
+  }
+  order.updatedAt = new Date().toISOString();
+
+  let newlyFulfilled = false;
+  if (nextStatus === 'PAID') {
+    order.paidAt = order.paidAt || new Date().toISOString();
+    if (!order.fulfilled) {
+      const item = FIAT_CATALOG[order.itemId] || CATALOG[order.itemId];
+      order.fulfilled = true;
+      order.fulfilledAt = new Date().toISOString();
+      newlyFulfilled = true;
+
+      if (item && order.userId) {
+        const social = readSocial();
+        const user = social.users[order.userId];
+        if (user) {
+          if (!user.fiatEntitlements || typeof user.fiatEntitlements !== 'object') {
+            user.fiatEntitlements = {
+              goldGranted: 0,
+              ownedItems: [],
+              unlockedEmblems: [],
+              goldBoostPct: 0,
+              vipFrame: false,
+              paidOrderIds: []
+            };
+          }
+          const ent = user.fiatEntitlements;
+          if (!Array.isArray(ent.paidOrderIds)) ent.paidOrderIds = [];
+          if (!ent.paidOrderIds.includes(order.id)) {
+            ent.paidOrderIds.push(order.id);
+            if (item.gold) ent.goldGranted = Number(ent.goldGranted || 0) + Number(item.gold);
+            if (item.oneTime) {
+              if (!Array.isArray(ent.ownedItems)) ent.ownedItems = [];
+              if (!ent.ownedItems.includes(item.id)) ent.ownedItems.push(item.id);
+            }
+            if (item.emblemUnlock) {
+              if (!Array.isArray(ent.unlockedEmblems)) ent.unlockedEmblems = [];
+              if (!ent.unlockedEmblems.includes(item.emblemUnlock)) ent.unlockedEmblems.push(item.emblemUnlock);
+            }
+            if (item.goldBoostPct && item.goldBoostPct > Number(ent.goldBoostPct || 0)) {
+              ent.goldBoostPct = item.goldBoostPct;
+            }
+            if (item.vipFrame || item.category === 'vip') {
+              ent.vipFrame = true;
+            }
+            social.users[user.id] = user;
+            saveSocial(social);
+          }
+        }
+      }
+    }
+  }
+
+  fiatStore.save(order);
+
+  if (newlyFulfilled) {
+    const targets = [order.userId, order.accountKey].filter(Boolean);
+    if (targets.length > 0) {
+      notifyUsers(targets, 'order_paid', {
+        order: sanitizeFiatOrderForClient(order)
+      });
+    }
+  }
+
+  return { order, newlyFulfilled };
 }
 
 function getAuthSession(req) {
@@ -954,7 +1116,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': CORS_ORIGIN,
       'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,Authorization'
+      'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-GDC-Client,X-GDC-Platform,X-GDC-Runtime'
     });
     res.end();
     return;
@@ -962,6 +1124,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && pathname === '/health') {
+      const pbCfg = getPagBankConfig();
       sendJson(res, 200, {
         ok: true,
         version: APP_VERSION,
@@ -970,7 +1133,9 @@ const server = http.createServer(async (req, res) => {
         validationKeyConfigured: Boolean(PI_VALIDATION_KEY),
         auth0Configured: Boolean(AUTH0_DOMAIN),
         adminConfigured: ADMIN_USERS_SET.size > 0,
-        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'match-chat', 'webrtc-voice', 'moderation', 'admin-grant']
+        pagbankConfigured: Boolean(pbCfg.token),
+        pagbankEnv: pbCfg.env,
+        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'match-chat', 'webrtc-voice', 'moderation', 'admin-grant', 'apk-pagbank']
       });
       return;
     }
@@ -1421,6 +1586,7 @@ const server = http.createServer(async (req, res) => {
       const session = verifyToken(token);
       const clanParam = (url.searchParams.get('clan') || '').trim().toLowerCase().slice(0, 24);
       const matchParam = cleanMatchRoom(url.searchParams.get('match') || 'arena_geral');
+      const accountKeyParam = String(url.searchParams.get('accountKey') || '').trim().slice(0, 80);
       const social = readSocial();
       const user = session ? social.users[session.uid] : null;
       const clanKey = (user && user.clanName ? user.clanName.toLowerCase() : clanParam) || '';
@@ -1438,6 +1604,7 @@ const server = http.createServer(async (req, res) => {
         res,
         userId: user ? user.id : null,
         subjectKey: subj.userId,
+        accountKey: accountKeyParam || null,
         username: user ? user.username : subj.username,
         clanKey,
         matchKey: matchParam
@@ -1949,6 +2116,301 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         orders,
         isAdmin: Boolean(verifiedPiAdmin || sessionAdminForUid)
+      });
+      return;
+    }
+
+    // ========== PAGBANK PIX & CARTÃO (APK ANDROID EXCLUSIVO + WEBHOOK) ==========
+    if (req.method === 'GET' && pathname === '/api/pagbank/catalog') {
+      const apkCheck = validateApkRequest(req);
+      if (!apkCheck.ok) {
+        sendJson(res, apkCheck.status || 403, { error: apkCheck.error, code: apkCheck.code });
+        return;
+      }
+      const pbCfg = getPagBankConfig();
+      const publicKey = await getOrCreatePublicKey(pbCfg);
+      sendJson(res, 200, {
+        ok: true,
+        env: pbCfg.env,
+        configured: Boolean(pbCfg.token),
+        publicKey,
+        items: getFiatCatalogList()
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/pagbank/checkout') {
+      const body = await readJsonBody(req);
+      const apkCheck = validateApkRequest(req, body);
+      if (!apkCheck.ok) {
+        sendJson(res, apkCheck.status || 403, { error: apkCheck.error, code: apkCheck.code });
+        return;
+      }
+      const pbCfg = getPagBankConfig();
+      if (!pbCfg.token) {
+        sendJson(res, 503, {
+          error: 'PAGBANK_TOKEN não configurada no servidor Render. Defina PAGBANK_TOKEN e PAGBANK_ENV antes de processar pagamentos.'
+        });
+        return;
+      }
+
+      const itemId = String(body.itemId || '').trim();
+      const item = FIAT_CATALOG[itemId];
+      if (!item) {
+        sendJson(res, 400, { error: 'Item da loja inválido.' });
+        return;
+      }
+
+      const session = getAuthSession(req);
+      const social = session ? readSocial() : null;
+      const user = session && social ? social.users[session.uid] : null;
+      const accountKey = typeof body.accountKey === 'string' && body.accountKey.trim()
+        ? body.accountKey.trim().slice(0, 80)
+        : (user ? user.id : '');
+
+      if (
+        item.oneTime &&
+        user &&
+        user.fiatEntitlements &&
+        Array.isArray(user.fiatEntitlements.ownedItems) &&
+        user.fiatEntitlements.ownedItems.includes(item.id)
+      ) {
+        sendJson(res, 409, { error: 'Você já adquiriu este pacote exclusivo nesta conta.' });
+        return;
+      }
+
+      const method = String(body.method || '').trim().toUpperCase();
+      if (method !== 'PIX' && method !== 'CREDIT_CARD') {
+        sendJson(res, 400, { error: 'Método de pagamento inválido. Use PIX ou CREDIT_CARD.' });
+        return;
+      }
+
+      const custRes = sanitizeCustomer(body.customer || {});
+      if (!custRes.ok) {
+        sendJson(res, 400, { error: custRes.error });
+        return;
+      }
+
+      let cardInfo = null;
+      if (method === 'CREDIT_CARD') {
+        cardInfo = sanitizeCard(body.card || {}, custRes.customer);
+        if (!cardInfo.ok) {
+          sendJson(res, 400, { error: cardInfo.error });
+          return;
+        }
+      }
+
+      const host = String(req.headers.host || '').trim();
+      const isHttpsPublic = host && (req.headers['x-forwarded-proto'] === 'https' || !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host));
+      const notificationUrl = pbCfg.webhookUrl || (isHttpsPublic ? `https://${host}/api/pagbank/webhook` : '');
+      const referenceId = `GDC-${item.id}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+
+      const built = method === 'PIX'
+        ? buildPixOrderPayload({ referenceId, item, customer: custRes.customer, notificationUrl })
+        : buildCardOrderPayload({ referenceId, item, customer: custRes.customer, cardInfo, notificationUrl });
+
+      const pbRes = await pagbankRequest('/orders', {
+        method: 'POST',
+        headers: { 'x-idempotency-key': referenceId },
+        body: JSON.stringify(built.payload)
+      });
+
+      if (!pbRes.ok) {
+        const pbErrs = pbRes.data && Array.isArray(pbRes.data.error_messages)
+          ? pbRes.data.error_messages.map((e) => e.description || e.message || e.code).filter(Boolean).join('; ')
+          : '';
+        sendJson(res, pbRes.status >= 400 && pbRes.status < 500 ? 400 : 502, {
+          error: pbErrs ? `PagBank recusou o pedido: ${pbErrs}` : 'Falha ao criar pedido no PagBank.',
+          details: pbRes.data
+        });
+        return;
+      }
+
+      const summary = extractPagBankSummary(pbRes.data);
+      const pixQrDataUrl = method === 'PIX' && summary.pixQrImageUrl
+        ? await fetchPixQrDataUrl(summary.pixQrImageUrl, pbCfg.token)
+        : '';
+
+      const nowIso = new Date().toISOString();
+      const record = {
+        id: summary.pagbankOrderId || referenceId,
+        pagbankOrderId: summary.pagbankOrderId,
+        referenceId,
+        chargeId: summary.chargeId,
+        userId: user ? user.id : null,
+        accountKey,
+        itemId: item.id,
+        itemName: item.name,
+        amountCents: item.amountCents,
+        priceLabel: item.priceLabel,
+        method,
+        status: summary.status,
+        env: pbCfg.env,
+        fulfilled: false,
+        claimedByClient: false,
+        pixCopyPaste: summary.pixCopyPaste || '',
+        pixQrImageUrl: summary.pixQrImageUrl || '',
+        pixQrDataUrl,
+        pixExpiresAt: summary.pixExpiresAt || built.expiresAt || '',
+        paymentResponseMessage: summary.paymentResponseMessage || '',
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+
+      const { order: finalOrder } = fulfillFiatOrder(record, summary);
+      sendJson(res, 201, {
+        ok: true,
+        order: sanitizeFiatOrderForClient(finalOrder)
+      });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/api/pagbank/orders/account/')) {
+      const apkCheck = validateApkRequest(req);
+      if (!apkCheck.ok) {
+        sendJson(res, apkCheck.status || 403, { error: apkCheck.error, code: apkCheck.code });
+        return;
+      }
+      const accountKey = decodeURIComponent(pathname.slice('/api/pagbank/orders/account/'.length)).trim().slice(0, 80);
+      const session = getAuthSession(req);
+      const userId = session ? session.uid : null;
+      if (!accountKey && !userId) {
+        sendJson(res, 400, { error: 'accountKey obrigatório.' });
+        return;
+      }
+      const pbCfg = getPagBankConfig();
+      const orders = fiatStore.listByAccount({ userId, accountKey });
+      if (url.searchParams.get('refresh') === '1' && pbCfg.token) {
+        const pending = orders
+          .filter((o) => !o.fulfilled && o.pagbankOrderId && !['DECLINED', 'CANCELED'].includes(o.status))
+          .slice(0, 3);
+        for (const o of pending) {
+          const checkRes = await pagbankRequest(`/orders/${encodeURIComponent(o.pagbankOrderId)}`, { method: 'GET' });
+          if (checkRes.ok && checkRes.data) {
+            fulfillFiatOrder(o, extractPagBankSummary(checkRes.data));
+          }
+        }
+      }
+      const updated = fiatStore.listByAccount({ userId, accountKey }).slice(0, 20);
+      sendJson(res, 200, {
+        ok: true,
+        orders: updated.map(sanitizeFiatOrderForClient)
+      });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/api/pagbank/order/')) {
+      const apkCheck = validateApkRequest(req);
+      if (!apkCheck.ok) {
+        sendJson(res, apkCheck.status || 403, { error: apkCheck.error, code: apkCheck.code });
+        return;
+      }
+      const orderId = decodeURIComponent(pathname.slice('/api/pagbank/order/'.length)).trim();
+      const order = fiatStore.get(orderId) || fiatStore.findByPagBankOrderId(orderId);
+      if (!order) {
+        sendJson(res, 404, { error: 'Pedido PagBank não encontrado.' });
+        return;
+      }
+      const pbCfg = getPagBankConfig();
+      if (!order.fulfilled && order.pagbankOrderId && pbCfg.token && !['DECLINED', 'CANCELED'].includes(order.status)) {
+        const checkRes = await pagbankRequest(`/orders/${encodeURIComponent(order.pagbankOrderId)}`, { method: 'GET' });
+        if (checkRes.ok && checkRes.data) {
+          fulfillFiatOrder(order, extractPagBankSummary(checkRes.data));
+        }
+      }
+      const fresh = fiatStore.get(order.id) || order;
+      sendJson(res, 200, {
+        ok: true,
+        order: sanitizeFiatOrderForClient(fresh)
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname.startsWith('/api/pagbank/orders/') && pathname.endsWith('/ack')) {
+      const apkCheck = validateApkRequest(req);
+      if (!apkCheck.ok) {
+        sendJson(res, apkCheck.status || 403, { error: apkCheck.error, code: apkCheck.code });
+        return;
+      }
+      const middle = pathname.slice('/api/pagbank/orders/'.length, -'/ack'.length);
+      const orderId = decodeURIComponent(middle).trim();
+      const order = fiatStore.get(orderId) || fiatStore.findByPagBankOrderId(orderId);
+      if (!order) {
+        sendJson(res, 404, { error: 'Pedido não encontrado.' });
+        return;
+      }
+      order.claimedByClient = true;
+      order.updatedAt = new Date().toISOString();
+      fiatStore.save(order);
+      sendJson(res, 200, { ok: true, orderId: order.id });
+      return;
+    }
+
+    if (req.method === 'POST' && (pathname === '/api/pagbank/webhook' || pathname === '/api/webhooks/pagbank')) {
+      const ctype = String(req.headers['content-type'] || '').toLowerCase();
+      if (ctype.includes('application/x-www-form-urlencoded')) {
+        // Eventos pós-transacionais legados (notificationCode) apenas confirmam recebimento
+        await new Promise((resolve) => {
+          req.on('data', () => {});
+          req.on('end', resolve);
+          req.on('error', resolve);
+        });
+        sendJson(res, 200, { ok: true, received: true, legacyPostEvent: true });
+        return;
+      }
+
+      const { rawBody, data: payload } = await readJsonBodyWithRaw(req);
+      const pbCfg = getPagBankConfig();
+      const authHeader = req.headers['x-authenticity-token'];
+      const sigRes = verifyWebhookSignature({
+        rawBody,
+        authenticityToken: authHeader,
+        pagbankToken: pbCfg.token
+      });
+
+      if (sigRes.checked && !sigRes.valid) {
+        console.warn('[PagBankWebhook] Rejeitado por assinatura x-authenticity-token inválida:', sigRes.reason);
+        sendJson(res, 401, { error: 'Assinatura x-authenticity-token inválida.' });
+        return;
+      }
+
+      let summary = extractPagBankSummary(payload);
+      if (!sigRes.checked) {
+        if (pbCfg.strictWebhook) {
+          sendJson(res, 401, { error: 'Cabeçalho x-authenticity-token obrigatório.' });
+          return;
+        }
+        const verifyId = summary.pagbankOrderId || String((payload && payload.id) || '');
+        if (!pbCfg.token || !verifyId || !verifyId.startsWith('ORDE_')) {
+          sendJson(res, 401, { error: 'Webhook sem assinatura e sem consulta válida de pedido.' });
+          return;
+        }
+        const pbLookup = await pagbankRequest(`/orders/${encodeURIComponent(verifyId)}`, { method: 'GET' });
+        if (!pbLookup.ok || !pbLookup.data) {
+          sendJson(res, 401, { error: 'Não foi possível validar o pedido na API PagBank.' });
+          return;
+        }
+        summary = extractPagBankSummary(pbLookup.data);
+      }
+
+      const existing =
+        fiatStore.findByPagBankOrderId(summary.pagbankOrderId) ||
+        fiatStore.findByPagBankOrderId(summary.referenceId) ||
+        fiatStore.findByChargeId(summary.chargeId);
+
+      if (!existing) {
+        sendJson(res, 200, { ok: true, received: true, ignored: true });
+        return;
+      }
+
+      const { order: updated, newlyFulfilled } = fulfillFiatOrder(existing, summary);
+      sendJson(res, 200, {
+        ok: true,
+        received: true,
+        orderId: updated.id,
+        status: updated.status,
+        fulfilled: updated.fulfilled,
+        newlyFulfilled
       });
       return;
     }

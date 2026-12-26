@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -19,6 +20,19 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
     private WebView webView;
     private static final String START_URL = "file:///android_asset/index.html";
+    private static final String APK_UA_TAG = "GuerraDeClasAPK/1.0 AndroidAPK";
+
+    private static class ApkBridge {
+        @JavascriptInterface
+        public boolean isOfficialApk() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public String getClientTag() {
+            return APK_UA_TAG;
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -53,7 +67,12 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setTextZoom(100);
+        String defaultUa = settings.getUserAgentString();
+        if (defaultUa == null || !defaultUa.contains("GuerraDeClasAPK")) {
+            settings.setUserAgentString(((defaultUa != null ? defaultUa : "Mozilla/5.0") + " " + APK_UA_TAG).trim());
+        }
 
+        webView.addJavascriptInterface(new ApkBridge(), "GuerraAndroidBridge");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override

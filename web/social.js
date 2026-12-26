@@ -936,6 +936,10 @@
       if (clanName) params.set('clan', clanName);
       if (this.activeMatchRoom) params.set('match', this.activeMatchRoom);
       if (me && me.username) params.set('name', me.username);
+      if (global.GdcNativeAddons && typeof global.GdcNativeAddons.getAccountKey === 'function') {
+        const ak = global.GdcNativeAddons.getAccountKey();
+        if (ak) params.set('accountKey', ak);
+      }
 
       try {
         const es = new global.EventSource(this._apiUrl(`/api/chat/stream?${params.toString()}`));
@@ -985,6 +989,15 @@
               if (this.voice) this.voice.enforceModeration(this.moderation);
               this._emit('moderation', this.moderation);
             }
+          } catch {
+            // Ignore
+          }
+        });
+
+        es.addEventListener('order_paid', (ev) => {
+          try {
+            const d = JSON.parse(ev.data);
+            if (d) this._emit('order_paid', d);
           } catch {
             // Ignore
           }
