@@ -1,4 +1,4 @@
-const CACHE_NAME = 'guerra-de-clas-v10';
+const CACHE_NAME = 'guerra-de-clas-v11';
 const ASSETS = [
   './',
   './index.html',

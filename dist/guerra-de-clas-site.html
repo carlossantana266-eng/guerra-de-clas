@@ -2404,6 +2404,37 @@ kbd {
   }
 }
 
+.home-account-row.is-pi-exclusive {
+  grid-template-columns: 1fr;
+}
+
+.home-account-row.is-pi-exclusive .pi-auth-btn {
+  padding: 0.25rem 0.8rem;
+  min-block-size: 46px;
+}
+
+.pi-gate-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  margin-top: 0.5rem;
+  background: rgba(255, 250, 236, 0.92);
+  border: 2px solid var(--gold-dark);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.pi-gate-box p {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--wood-dark);
+  line-height: 1.35;
+}
+
+
   </style>
 </head>
 <body>
@@ -2461,7 +2492,7 @@ kbd {
             <span id="lbl-battle-btn">Batalhar</span>
           </button>
 
-          <div class="home-account-row">
+          <div id="home-account-row" class="home-account-row">
             <button id="btn-open-auth" class="account-pill-btn" type="button">
               <span aria-hidden="true">👤</span>
               <span id="auth-btn-label">Fazer Login</span>
@@ -2638,7 +2669,7 @@ kbd {
 
       <!-- Formulários de Login / Cadastro / Pi -->
       <div id="auth-guest-view">
-        <div class="tablist" role="tablist" aria-label="Opções de login">
+        <div id="auth-tablist" class="tablist" role="tablist" aria-label="Opções de login">
           <button type="button" role="tab" id="tab-signin" aria-selected="true" data-auth-tab="signin">Entrar</button>
           <button type="button" role="tab" id="tab-signup" aria-selected="false" data-auth-tab="signup">Criar Conta</button>
           <button type="button" role="tab" id="tab-pi" aria-selected="false" data-auth-tab="pi">Pi Network</button>
@@ -2768,7 +2799,7 @@ kbd {
 
       <div id="chat-feed" class="chat-feed" role="log" aria-live="polite"></div>
 
-      <div class="chat-reactions" aria-label="Reações rápidas">
+      <div id="chat-reactions" class="chat-reactions" aria-label="Reações rápidas">
         <button type="button" class="react-chip" data-emote="⚔️">⚔️</button>
         <button type="button" class="react-chip" data-emote="🛡️">🛡️</button>
         <button type="button" class="react-chip" data-emote="👑">👑</button>
@@ -2777,6 +2808,14 @@ kbd {
       </div>
 
       <div id="chat-feedback" class="shop-feedback hidden" role="status" aria-live="polite"></div>
+
+      <div id="chat-pi-gate" class="pi-gate-box hidden">
+        <p id="lbl-chat-pi-gate"></p>
+        <button id="btn-chat-pi-connect" class="btn-primary" type="button">
+          <span class="pi-symbol" aria-hidden="true">π</span>
+          <span id="lbl-chat-pi-btn">Entrar com Pi Network</span>
+        </button>
+      </div>
 
       <form id="chat-form" class="chat-form">
         <input id="chat-input" class="text-input" type="text" maxlength="240" autocomplete="off" enterkeyhint="send" required />
@@ -2793,7 +2832,15 @@ kbd {
         <button class="icon-btn icon-btn-sm" type="button" data-close-dialog="dialog-friends" aria-label="Fechar">✕</button>
       </header>
 
-      <div class="friend-code-box">
+      <div id="friends-pi-gate" class="pi-gate-box hidden">
+        <p id="lbl-friends-pi-gate"></p>
+        <button id="btn-friends-pi-connect" class="btn-primary" type="button">
+          <span class="pi-symbol" aria-hidden="true">π</span>
+          <span id="lbl-friends-pi-btn">Entrar com Pi Network</span>
+        </button>
+      </div>
+
+      <div id="friends-code-box" class="friend-code-box">
         <span id="lbl-friends-code">Seu código de amigo:</span>
         <strong id="friends-my-code" class="tabular">#GDC-0000</strong>
         <button id="btn-copy-friend-code" class="btn-pi-sm" type="button">Copiar</button>
@@ -2814,12 +2861,12 @@ kbd {
         <div id="friends-requests-list" class="friends-list"></div>
       </div>
 
-      <div class="friends-section">
+      <div id="friends-list-section" class="friends-section">
         <h2 id="lbl-friends-list" class="friends-subhead"></h2>
         <div id="friends-list" class="friends-list"></div>
       </div>
 
-      <div class="friends-section">
+      <div id="friends-suggested-section" class="friends-section">
         <h2 id="lbl-friends-suggested" class="friends-subhead"></h2>
         <div id="friends-suggested-list" class="friends-list"></div>
       </div>
@@ -3127,6 +3174,7 @@ kbd {
       authErrBadCreds: 'Usuário ou senha incorretos.',
       authErrUserExists: 'Este nome de usuário já está em uso.',
       authErrServer: 'Servidor indisponível no momento. Tente novamente.',
+      authPiOnlyRequired: 'Entre exclusivamente com sua conta da Pi Network pelo Pi Browser.',
       authSuccessLogin: 'Bem-vindo de volta, @{user}!',
       authSuccessRegister: 'Conta criada! Seu código de amigo é {code}.',
 
@@ -3143,6 +3191,7 @@ kbd {
       chatPlaceholderDm: 'Mensagem privada...',
       chatSendBtn: 'Enviar',
       chatErrSend: 'Não foi possível enviar a mensagem.',
+      chatPiLoginRequired: 'Entre com sua conta Pi Network para participar do Chat ao Vivo.',
       chatEmpty: 'Nenhuma mensagem ainda. Diga olá para os clãs!',
       chatSelectFriend: 'Selecione um amigo para conversar em privado:',
       chatNoFriendsYet: 'Adicione um amigo na aba Amigos para conversar aqui.',
@@ -3160,6 +3209,7 @@ kbd {
       friendsListTitle: 'Seus Amigos ({n})',
       friendsSuggestedTitle: 'Comandantes Sugeridos',
       friendsEmpty: 'Você ainda não adicionou amigos. Use a busca ou os comandantes sugeridos abaixo!',
+      friendsPiLoginRequired: 'Entre com sua conta Pi Network para adicionar amigos e desafiar jogadores.',
       friendsAccept: 'Aceitar',
       friendsReject: 'Recusar',
       friendsChallenge: 'Desafiar',
@@ -3370,6 +3420,7 @@ kbd {
       authErrBadCreds: 'Invalid username or password.',
       authErrUserExists: 'That username is already taken.',
       authErrServer: 'Server unavailable right now. Please try again.',
+      authPiOnlyRequired: 'Please sign in exclusively with your Pi Network account in Pi Browser.',
       authSuccessLogin: 'Welcome back, @{user}!',
       authSuccessRegister: 'Account created! Your friend code is {code}.',
 
@@ -3385,6 +3436,7 @@ kbd {
       chatPlaceholderDm: 'Direct message...',
       chatSendBtn: 'Send',
       chatErrSend: 'Could not send message.',
+      chatPiLoginRequired: 'Sign in with your Pi Network account to join live chat.',
       chatEmpty: 'No messages yet. Say hello to the clans!',
       chatSelectFriend: 'Select a friend for private chat:',
       chatNoFriendsYet: 'Add a friend in the Friends tab to message them privately.',
@@ -3401,6 +3453,7 @@ kbd {
       friendsListTitle: 'Your Friends ({n})',
       friendsSuggestedTitle: 'Suggested Commanders',
       friendsEmpty: 'No friends yet. Search by code or add a commander below!',
+      friendsPiLoginRequired: 'Sign in with your Pi Network account to add friends and challenge players.',
       friendsAccept: 'Accept',
       friendsReject: 'Decline',
       friendsChallenge: 'Challenge',
@@ -3608,6 +3661,7 @@ kbd {
       authErrBadCreds: 'Usuario o contraseña incorrectos.',
       authErrUserExists: 'Ese nombre de usuario ya existe.',
       authErrServer: 'Servidor no disponible en este momento. Inténtalo de nuevo.',
+      authPiOnlyRequired: 'Inicia sesión exclusivamente con tu cuenta de Pi Network en Pi Browser.',
       authSuccessLogin: '¡Bienvenido de nuevo, @{user}!',
       authSuccessRegister: '¡Cuenta creada! Tu código de amigo es {code}.',
 
@@ -3623,6 +3677,7 @@ kbd {
       chatPlaceholderDm: 'Mensaje privado...',
       chatSendBtn: 'Enviar',
       chatErrSend: 'No se pudo enviar el mensaje.',
+      chatPiLoginRequired: 'Inicia sesión con tu cuenta de Pi Network para usar el Chat en Vivo.',
       chatEmpty: 'Aún no hay mensajes. ¡Saluda a los clanes!',
       chatSelectFriend: 'Elige un amigo para chatear en privado:',
       chatNoFriendsYet: 'Agrega un amigo en Amigos para chatear en privado.',
@@ -3639,6 +3694,7 @@ kbd {
       friendsListTitle: 'Tus Amigos ({n})',
       friendsSuggestedTitle: 'Comandantes Sugeridos',
       friendsEmpty: 'Aún no tienes amigos. ¡Busca un código o agrega un comandante abajo!',
+      friendsPiLoginRequired: 'Inicia sesión con tu cuenta de Pi Network para agregar amigos y desafiar jugadores.',
       friendsAccept: 'Aceptar',
       friendsReject: 'Rechazar',
       friendsChallenge: 'Desafiar',
@@ -3948,6 +4004,20 @@ window.PI_CONFIG = {
       return this.isPiBrowser || this.inIframe || sandboxQuery;
     }
 
+    isPiExclusiveAuth() {
+      const host = ((global.location && global.location.hostname) || '').toLowerCase();
+      let renderHost = '';
+      if (this.backendUrl) {
+        try {
+          renderHost = new URL(this.backendUrl).hostname.toLowerCase();
+        } catch {
+          renderHost = '';
+        }
+      }
+      const isRenderDomain = Boolean(host && (host === renderHost || host.endsWith('.onrender.com')));
+      return Boolean(this.isPiContext() || isRenderDomain);
+    }
+
     init() {
       if (this.initialized) return;
       if (typeof global.Pi !== 'undefined' && global.Pi && typeof global.Pi.init === 'function') {
@@ -4014,7 +4084,7 @@ window.PI_CONFIG = {
       if (this.sdkAvailable && this.isPiContext() && !this.hasBackend()) {
         return tr('modePiNoBackend', 'Pi Browser (sem backend)');
       }
-      if (!this.allowDemoFallback) {
+      if (!this.allowDemoFallback || this.isPiExclusiveAuth()) {
         return tr('modePiBrowserRequired', 'Use o Pi Browser (Mainnet)');
       }
       if (this.hasBackend()) {
@@ -4045,7 +4115,7 @@ window.PI_CONFIG = {
       this.onIncompleteCallback = onIncompletePayment || null;
 
       if (!this.sdkAvailable || !this.isPiContext()) {
-        if (!this.allowDemoFallback) {
+        if (!this.allowDemoFallback || this.isPiExclusiveAuth()) {
           throw new Error('Abra o jogo no Pi Browser para entrar com sua conta Pi.');
         }
         this.user = {
@@ -4123,7 +4193,7 @@ window.PI_CONFIG = {
 
       // Demo fallback outside Pi Browser / static hosts (GitHub Pages & offline APK)
       if (!this.sdkAvailable || !this.isPiContext() || !this.hasBackend()) {
-        if (!this.allowDemoFallback) {
+        if (!this.allowDemoFallback || this.isPiExclusiveAuth()) {
           throw new Error('Pagamentos reais em Pi exigem o Pi Browser e servidor backend configurado.');
         }
         return {
@@ -4332,6 +4402,13 @@ window.PI_CONFIG = {
       this.pi = piBridge;
       this.i18n = i18n;
       this.session = loadJson(SESSION_KEY, null);
+      if (this.isPiExclusiveAuth() && this.session) {
+        const su = this.session.user;
+        if (!su || !su.isPi || su.demo || this.session.mode !== 'pi') {
+          this.session = null;
+          saveJson(SESSION_KEY, null);
+        }
+      }
       if (!this.session || !this.session.guestCode) {
         this.guestCode = (this.session && this.session.guestCode) || genCode('guest');
       } else {
@@ -4415,6 +4492,10 @@ window.PI_CONFIG = {
       });
     }
 
+    isPiExclusiveAuth() {
+      return Boolean(this.pi && typeof this.pi.isPiExclusiveAuth === 'function' && this.pi.isPiExclusiveAuth());
+    }
+
     onChange(fn) {
       this.listeners.push(fn);
     }
@@ -4452,6 +4533,9 @@ window.PI_CONFIG = {
 
     // ========== AUTH ==========
     async register(username, password, clanName, clanEmblem, crowns) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       const clean = String(username || '').trim().replace(/^@+/, '');
       if (clean.length < 3 || clean.length > 20) {
         throw new Error(this.i18n.t('authErrShortUser'));
@@ -4505,6 +4589,9 @@ window.PI_CONFIG = {
     }
 
     async login(username, password) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       const clean = String(username || '').trim().replace(/^@+/, '');
       if (clean.length < 3) throw new Error(this.i18n.t('authErrShortUser'));
       if (String(password || '').length < 6) throw new Error(this.i18n.t('authErrShortPass'));
@@ -4592,6 +4679,7 @@ window.PI_CONFIG = {
     }
 
     isAuth0Configured() {
+      if (this.isPiExclusiveAuth()) return false;
       const cfg = global.PI_CONFIG && global.PI_CONFIG.auth0;
       const isWeb = global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:');
       if (!cfg || !cfg.domain || !cfg.clientId || !isWeb) return false;
@@ -4623,6 +4711,9 @@ window.PI_CONFIG = {
     }
 
     async startAuth0SocialLogin(provider) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       if (!this.isAuth0Configured()) {
         throw new Error('Auth0 não configurado.');
       }
@@ -4663,6 +4754,7 @@ window.PI_CONFIG = {
     }
 
     async handleOAuthCallback(clanName, clanEmblem, crowns) {
+      if (this.isPiExclusiveAuth()) return null;
       let query;
       try {
         query = new URLSearchParams(global.location.search);
@@ -4797,6 +4889,9 @@ window.PI_CONFIG = {
     }
 
     async socialLogin(provider, identifier, displayName, clanName, clanEmblem, crowns) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       const cleanId = String(identifier || '').trim().slice(0, 80);
       if (cleanId.length < 3) {
         throw new Error(this.i18n.t('authSocialErrId'));
@@ -5003,6 +5098,9 @@ window.PI_CONFIG = {
     }
 
     async addFriend(query) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('friendsPiLoginRequired'));
+      }
       const q = String(query || '').trim();
       if (!q) throw new Error(this.i18n.t('friendsNotFound'));
 
@@ -5061,6 +5159,9 @@ window.PI_CONFIG = {
     }
 
     async respondFriendRequest(requestId, action) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('friendsPiLoginRequired'));
+      }
       if (this._hasServerSession()) {
         const res = await fetch(this._apiUrl('/api/friends/respond'), {
           method: 'POST',
@@ -5081,6 +5182,9 @@ window.PI_CONFIG = {
     }
 
     async removeFriend(friendId) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('friendsPiLoginRequired'));
+      }
       if (this._hasServerSession()) {
         await fetch(this._apiUrl(`/api/friends/${encodeURIComponent(friendId)}`), {
           method: 'DELETE',
@@ -5233,6 +5337,9 @@ window.PI_CONFIG = {
     }
 
     async sendMessage(channel, text, clanName, clanEmblem, friendId) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('chatPiLoginRequired'));
+      }
       const clean = String(text || '').trim().slice(0, 240);
       if (!clean) return null;
 
@@ -6071,6 +6178,10 @@ window.PI_CONFIG = {
       document.getElementById('btn-pi-auth').addEventListener('click', () => this.connectPiAccount(false));
       document.getElementById('btn-shop-auth').addEventListener('click', () => this.connectPiAccount(true));
       document.getElementById('btn-auth-pi-connect').addEventListener('click', () => this.connectPiAccount(false));
+      const chatPiBtn = document.getElementById('btn-chat-pi-connect');
+      if (chatPiBtn) chatPiBtn.addEventListener('click', () => this.connectPiAccount(false));
+      const friendsPiBtn = document.getElementById('btn-friends-pi-connect');
+      if (friendsPiBtn) friendsPiBtn.addEventListener('click', () => this.connectPiAccount(false));
 
       // Auth tabs & keyboard arrow navigation
       const authTabs = Array.from(document.querySelectorAll('[data-auth-tab]'));
@@ -6514,6 +6625,8 @@ window.PI_CONFIG = {
       setText('chat-tab-dm', 'chatTabDm');
       setText('btn-chat-send', 'chatSendBtn');
       setText('lbl-chat-select-friend', 'chatSelectFriend');
+      setText('lbl-chat-pi-gate', 'chatPiLoginRequired');
+      setText('lbl-chat-pi-btn', 'authPiBtn');
 
       setText('dialog-friends-title', 'friendsTitle');
       setText('lbl-friends-code', 'friendsMyCode');
@@ -6521,6 +6634,8 @@ window.PI_CONFIG = {
       setText('lbl-friends-search', 'friendsSearchLabel');
       setText('btn-friends-add', 'friendsAddBtn');
       setText('btn-friends-close', 'closeBtn');
+      setText('lbl-friends-pi-gate', 'friendsPiLoginRequired');
+      setText('lbl-friends-pi-btn', 'authPiBtn');
 
       const loginUser = document.getElementById('login-username');
       const loginPass = document.getElementById('login-password');
@@ -6573,10 +6688,20 @@ window.PI_CONFIG = {
     }
 
     _renderHome() {
+      const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
+      if ((exclusive || (this.pi && !this.pi.allowDemoFallback)) && this.save.piUser && this.save.piUser.demo) {
+        this.save.piUser = null;
+        persistSave(this.save);
+      }
+
       document.getElementById('home-clan-name').textContent = this.save.clanName;
       document.getElementById('home-clan-emblem').textContent = this.save.clanEmblem;
       const clanSub = document.getElementById('home-clan-sub');
       const socialUser = this.social ? this.social.getUser() : null;
+      const piUserRaw = (this.pi && this.pi.user) || this.save.piUser;
+      const piUser = piUserRaw && !((exclusive || (this.pi && !this.pi.allowDemoFallback)) && piUserRaw.demo) ? piUserRaw : null;
+      const piLoggedIn = Boolean((socialUser && socialUser.isPi && !socialUser.demo) || (piUser && piUser.username && !piUser.demo));
+
       if (clanSub) {
         clanSub.textContent = socialUser ? `@${socialUser.username}` : this.t('tapToEdit');
       }
@@ -6585,6 +6710,15 @@ window.PI_CONFIG = {
       const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
       document.getElementById('home-crowns').textContent = String(totalCrowns);
       document.getElementById('campaign-progress').textContent = this.t('crownsProgress', { n: totalCrowns, total: RIVALS.length * 3 });
+
+      const homeAccRow = document.getElementById('home-account-row');
+      const btnOpenAuth = document.getElementById('btn-open-auth');
+      if (btnOpenAuth) {
+        btnOpenAuth.classList.toggle('hidden', exclusive && !piLoggedIn);
+      }
+      if (homeAccRow) {
+        homeAccRow.classList.toggle('is-pi-exclusive', exclusive && !piLoggedIn);
+      }
 
       const authBtnLbl = document.getElementById('auth-btn-label');
       if (authBtnLbl) {
@@ -6595,17 +6729,18 @@ window.PI_CONFIG = {
       const authLabel = document.getElementById('pi-auth-label');
       const modePill = document.getElementById('pi-mode-pill');
       if (authLabel && modePill) {
-        const piUser = (this.pi && this.pi.user) || this.save.piUser;
         if (piUser && piUser.username) {
           authLabel.textContent = `@${piUser.username}`;
         } else {
-          authLabel.textContent = this.t('piConnectBtn');
+          authLabel.textContent = exclusive ? this.t('authPiBtn') : this.t('piConnectBtn');
         }
         const live = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
         modePill.classList.toggle('is-live', Boolean(live));
         modePill.textContent = live
           ? (this.pi.sandbox ? 'Testnet' : 'Mainnet')
-          : (this.pi && !this.pi.allowDemoFallback ? 'Pi Browser' : 'Demo');
+          : (exclusive
+              ? (this.pi && this.pi.isPiContext() ? 'Pi Browser' : 'Pi SDK')
+              : (this.pi && !this.pi.allowDemoFallback ? 'Pi Browser' : 'Demo'));
       }
 
       const list = document.getElementById('rival-list');
@@ -6747,20 +6882,28 @@ window.PI_CONFIG = {
     }
 
     _switchAuthTab(tabName) {
-      this._activeAuthTab = tabName;
+      const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
+      const active = exclusive ? 'pi' : tabName;
+      this._activeAuthTab = active;
+      const tablist = document.getElementById('auth-tablist');
+      if (tablist) tablist.classList.toggle('hidden', exclusive);
       document.querySelectorAll('[data-auth-tab]').forEach((t) => {
-        t.setAttribute('aria-selected', String(t.getAttribute('data-auth-tab') === tabName));
+        t.setAttribute('aria-selected', String(t.getAttribute('data-auth-tab') === active));
       });
-      document.getElementById('panel-signin').hidden = tabName !== 'signin';
-      document.getElementById('panel-signup').hidden = tabName !== 'signup';
-      document.getElementById('panel-pi').hidden = tabName !== 'pi';
+      document.getElementById('panel-signin').hidden = exclusive || active !== 'signin';
+      document.getElementById('panel-signup').hidden = exclusive || active !== 'signup';
+      document.getElementById('panel-pi').hidden = !exclusive && active !== 'pi';
       const socialSec = document.getElementById('auth-social-section');
-      if (socialSec) socialSec.classList.toggle('hidden', tabName === 'pi');
+      if (socialSec) socialSec.classList.toggle('hidden', exclusive || active === 'pi');
       this._clearAuthFeedback();
     }
 
     async _handleSocialProviderClick(provider) {
       if (!this.social || !provider) return;
+      if (this.pi && this.pi.isPiExclusiveAuth()) {
+        this._showAuthFeedback(this.t('authPiOnlyRequired'), 'err');
+        return;
+      }
       this.sound.playSelect();
       this._clearAuthFeedback();
       if (this.social.isAuth0Configured()) {
@@ -6964,6 +7107,7 @@ window.PI_CONFIG = {
     }
 
     _renderAuthDialog() {
+      const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
       const guestView = document.getElementById('auth-guest-view');
@@ -6989,16 +7133,17 @@ window.PI_CONFIG = {
         modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
         modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
-      } else if (this._socialProvider && socialView) {
+      } else if (!exclusive && this._socialProvider && socialView) {
         profView.classList.add('hidden');
         guestView.classList.add('hidden');
         socialView.classList.remove('hidden');
         this._renderSocialConnectView(this._socialProvider);
       } else {
+        if (exclusive) this._socialProvider = null;
         profView.classList.add('hidden');
         guestView.classList.remove('hidden');
         if (socialView) socialView.classList.add('hidden');
-        this._switchAuthTab(this._activeAuthTab || 'signin');
+        this._switchAuthTab(exclusive ? 'pi' : (this._activeAuthTab || 'signin'));
       }
 
       const langWrap = document.getElementById('auth-lang-buttons');
@@ -7069,6 +7214,16 @@ window.PI_CONFIG = {
 
     _renderChatDialog() {
       if (!this.social) return;
+      const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
+      const chatMe = this.social.getUser();
+      const chatGated = exclusive && (!chatMe || !chatMe.isPi || chatMe.demo);
+      const chatGateEl = document.getElementById('chat-pi-gate');
+      const chatReactsEl = document.getElementById('chat-reactions');
+      const chatFormEl = document.getElementById('chat-form');
+      if (chatGateEl) chatGateEl.classList.toggle('hidden', !chatGated);
+      if (chatReactsEl) chatReactsEl.classList.toggle('hidden', chatGated);
+      if (chatFormEl) chatFormEl.classList.toggle('hidden', chatGated);
+
       const statusPill = document.getElementById('chat-status-pill');
       if (statusPill) {
         const isLive = this.social.liveConnected;
@@ -7206,13 +7361,31 @@ window.PI_CONFIG = {
 
     _renderFriendsDialog() {
       if (!this.social) return;
+      const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
+      const me = this.social.getUser();
+      const gated = exclusive && (!me || !me.isPi || me.demo);
+      const gateEl = document.getElementById('friends-pi-gate');
+      const codeBoxEl = document.getElementById('friends-code-box');
+      const searchFormEl = document.getElementById('friends-search-form');
+      const reqSec = document.getElementById('friends-requests-section');
+      const listSec = document.getElementById('friends-list-section');
+      const sugSec = document.getElementById('friends-suggested-section');
+      if (gateEl) gateEl.classList.toggle('hidden', !gated);
+      if (codeBoxEl) codeBoxEl.classList.toggle('hidden', gated);
+      if (searchFormEl) searchFormEl.classList.toggle('hidden', gated);
+      if (listSec) listSec.classList.toggle('hidden', gated);
+      if (sugSec) sugSec.classList.toggle('hidden', gated);
+      if (gated) {
+        if (reqSec) reqSec.classList.add('hidden');
+        return;
+      }
+
       document.getElementById('friends-my-code').textContent = this.social.getFriendCode();
       const st = this.social.friendsState;
       const incoming = st.incomingRequests || [];
       const friends = st.friends || [];
       const suggested = st.suggested || [];
 
-      const reqSec = document.getElementById('friends-requests-section');
       const reqList = document.getElementById('friends-requests-list');
       document.getElementById('lbl-friends-requests').textContent = this.t('friendsRequestsTitle', { n: incoming.length });
       reqSec.classList.toggle('hidden', incoming.length === 0);
@@ -7434,6 +7607,14 @@ window.PI_CONFIG = {
           this._renderAuthDialog();
           this._showAuthFeedback(this.t('shopPiConnected', { user: result.user.username }), 'ok');
         }
+        if (this.dlgChat && this.dlgChat.open) {
+          this._renderChatDialog();
+          this._clearChatFeedback();
+        }
+        if (this.dlgFriends && this.dlgFriends.open) {
+          this._renderFriendsDialog();
+          this._clearFriendsFeedback();
+        }
         if (this.dlgShop && this.dlgShop.open) {
           this._renderShopDialog();
           if (result.mode === 'demo') {
@@ -7448,10 +7629,18 @@ window.PI_CONFIG = {
       } catch (err) {
         if (this.dlgAuth && this.dlgAuth.open) {
           this._showAuthFeedback(err.message || this.t('shopPiError'), 'err');
-        } else {
+        } else if (this.dlgChat && this.dlgChat.open) {
+          this._showChatFeedback(err.message || this.t('shopPiError'), 'err');
+        } else if (this.dlgFriends && this.dlgFriends.open) {
+          this._showFriendsFeedback(err.message || this.t('shopPiError'), 'err');
+        } else if (fromShop || (this.dlgShop && this.dlgShop.open)) {
           this._renderShopDialog();
           if (this.dlgShop && !this.dlgShop.open) this.dlgShop.showModal();
           this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
+        } else {
+          this._renderAuthDialog();
+          if (this.dlgAuth && !this.dlgAuth.open) this.dlgAuth.showModal();
+          this._showAuthFeedback(err.message || this.t('shopPiError'), 'err');
         }
       } finally {
         if (authBtn) authBtn.disabled = false;
