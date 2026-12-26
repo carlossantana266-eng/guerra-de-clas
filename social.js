@@ -837,23 +837,30 @@
       }
     }
 
-    async syncProfile(clanName, clanEmblem, crowns) {
+    async syncProfile(clanName, clanEmblem, crowns, extra = {}) {
       const user = this.getUser();
       if (!user) return;
       user.clanName = clanName;
       user.clanEmblem = clanEmblem;
       if (typeof crowns === 'number') user.crowns = crowns;
+      if (extra && typeof extra.trophies === 'number') user.trophies = extra.trophies;
+      if (extra && typeof extra.wins === 'number') user.wins = extra.wins;
+      if (extra && Array.isArray(extra.deck)) user.deck = extra.deck;
       this._saveSession(this.session.token, user, this.session.mode);
 
       if (this._hasServerSession()) {
         try {
+          const payload = { clanName, clanEmblem, crowns };
+          if (extra && typeof extra.trophies === 'number') payload.trophies = extra.trophies;
+          if (extra && typeof extra.wins === 'number') payload.wins = extra.wins;
+          if (extra && Array.isArray(extra.deck)) payload.deck = extra.deck;
           await fetch(this._apiUrl('/api/auth/profile'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${this.session.token}`
             },
-            body: JSON.stringify({ clanName, clanEmblem, crowns })
+            body: JSON.stringify(payload)
           });
         } catch {
           // Ignore sync failure
@@ -865,6 +872,8 @@
           accounts[key].clanName = clanName;
           accounts[key].clanEmblem = clanEmblem;
           accounts[key].crowns = user.crowns;
+          if (typeof user.trophies === 'number') accounts[key].trophies = user.trophies;
+          if (typeof user.wins === 'number') accounts[key].wins = user.wins;
           saveJson(LOCAL_ACCOUNTS_KEY, accounts);
         }
       }
@@ -1126,6 +1135,17 @@
 
         es.addEventListener('friend_update', () => {
           this.refreshFriends();
+        });
+
+        ['duel_invite', 'duel_start', 'duel_action', 'duel_finish', 'duel_declined'].forEach((evtName) => {
+          es.addEventListener(evtName, (ev) => {
+            try {
+              const payload = JSON.parse(ev.data);
+              this._emit(evtName, payload);
+            } catch {
+              // Ignore
+            }
+          });
         });
 
         es.onerror = () => {
@@ -1416,6 +1436,62 @@
           this._emit('moderation', this.moderation);
         }
         throw new Error(data.error || this.i18n.t('arenaVoiceBlocked'));
+      }
+      return data;
+    }
+
+    async fetchRanking() {
+      if (!this.hasServer()) return { ok: false, leaderboard: [], self: null };
+      const headers = {};
+      if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+      const res = await fetch(this._apiUrl('/api/ranking'), { headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async _duelPost(path, payload) {
+      if (!this.hasServer()) throw new Error(this.i18n.t('reportErrServer'));
+      if (!this._hasServerSession()) throw new Error(this.i18n.t('pvpNeedLogin'));
+      const res = await fetch(this._apiUrl(path), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.session.token}`
+        },
+        body: JSON.stringify(payload || {})
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    joinPvpQueue(deck) {
+      return this._duelPost('/api/duel/queue', { action: 'join', deck });
+    }
+
+    leavePvpQueue() {
+      if (!this.hasServer() || !this._hasServerSession()) return Promise.resolve({ ok: true });
+      return this._duelPost('/api/duel/queue', { action: 'leave' }).catch(() => ({ ok: false }));
+    }
+
+    sendDuelInvite(toUserId, deck) {
+      return this._duelPost('/api/duel/invite', { toUserId, deck });
+    }
+
+    respondDuelInvite(duelId, accept, deck) {
+      return this._duelPost('/api/duel/respond', { duelId, accept: Boolean(accept), deck });
+    }
+
+    sendDuelAction(duelId, action) {
+      return this._duelPost('/api/duel/action', { duelId, ...(action || {}) });
+    }
+
+    async finishPvpDuel(duelId, result) {
+      const data = await this._duelPost('/api/duel/finish', { duelId, ...(result || {}) });
+      if (data && data.user && this.session && this.session.token) {
+        this._saveSession(this.session.token, data.user, this.session.mode);
+        this._emit('auth', data.user);
       }
       return data;
     }
