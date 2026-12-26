@@ -619,6 +619,17 @@
       return user;
     }
 
+    _hasServerSession() {
+      const tok = this.session && this.session.token;
+      return Boolean(
+        this.hasServer() &&
+        tok &&
+        !tok.startsWith('local-') &&
+        !tok.startsWith('pi-local-') &&
+        !tok.startsWith('oauth-')
+      );
+    }
+
     async syncProfile(clanName, clanEmblem, crowns) {
       const user = this.getUser();
       if (!user) return;
@@ -627,7 +638,7 @@
       if (typeof crowns === 'number') user.crowns = crowns;
       this._saveSession(this.session.token, user, this.session.mode);
 
-      if (this.hasServer() && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         try {
           await fetch(this._apiUrl('/api/auth/profile'), {
             method: 'POST',
@@ -670,7 +681,7 @@
     }
 
     async refreshFriends() {
-      if (this.hasServer() && this.session && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         try {
           const res = await fetch(this._apiUrl('/api/friends'), {
             headers: { Authorization: `Bearer ${this.session.token}` }
@@ -699,7 +710,7 @@
       const q = String(query || '').trim();
       if (!q) throw new Error(this.i18n.t('friendsNotFound'));
 
-      if (this.hasServer() && this.session && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         const res = await fetch(this._apiUrl('/api/friends/request'), {
           method: 'POST',
           headers: {
@@ -754,7 +765,7 @@
     }
 
     async respondFriendRequest(requestId, action) {
-      if (this.hasServer() && this.session && this.session.token) {
+      if (this._hasServerSession()) {
         const res = await fetch(this._apiUrl('/api/friends/respond'), {
           method: 'POST',
           headers: {
@@ -774,7 +785,7 @@
     }
 
     async removeFriend(friendId) {
-      if (this.hasServer() && this.session && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         await fetch(this._apiUrl(`/api/friends/${encodeURIComponent(friendId)}`), {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${this.session.token}` }
@@ -801,7 +812,7 @@
         return;
       }
 
-      const token = this.session && this.session.token ? this.session.token : '';
+      const token = this._hasServerSession() ? this.session.token : '';
       const params = new URLSearchParams();
       if (token) params.set('token', token);
       if (clanName) params.set('clan', clanName);

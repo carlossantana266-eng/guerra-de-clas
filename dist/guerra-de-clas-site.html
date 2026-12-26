@@ -3773,7 +3773,7 @@ window.PI_CONFIG = {
   // URL base do backend que possui a PI_API_KEY em variável de ambiente.
   // Ex.: '' (mesma origem quando hospedado junto com server/server.js)
   // ou 'https://api-guerra-de-clas.seudominio.com'
-  backendUrl: '',
+  backendUrl: 'https://guerra-de-clas.onrender.com',
 
   // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
   // ou sem backend configurado (útil para testes locais e no APK offline).
@@ -4014,11 +4014,13 @@ window.PI_CONFIG = {
     }
 
     hasBackend() {
+      const isHttp = Boolean(global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:'));
+      if (!isHttp) return false;
       if (this.backendUrl) return true;
       if (!this.backendChecked) {
         const host = (global.location && global.location.hostname) || '';
         if (host.endsWith('.github.io')) return false;
-        return global.location.protocol === 'http:' || global.location.protocol === 'https:';
+        return true;
       }
       return this.backendReachable;
     }
@@ -4852,6 +4854,17 @@ window.PI_CONFIG = {
       return user;
     }
 
+    _hasServerSession() {
+      const tok = this.session && this.session.token;
+      return Boolean(
+        this.hasServer() &&
+        tok &&
+        !tok.startsWith('local-') &&
+        !tok.startsWith('pi-local-') &&
+        !tok.startsWith('oauth-')
+      );
+    }
+
     async syncProfile(clanName, clanEmblem, crowns) {
       const user = this.getUser();
       if (!user) return;
@@ -4860,7 +4873,7 @@ window.PI_CONFIG = {
       if (typeof crowns === 'number') user.crowns = crowns;
       this._saveSession(this.session.token, user, this.session.mode);
 
-      if (this.hasServer() && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         try {
           await fetch(this._apiUrl('/api/auth/profile'), {
             method: 'POST',
@@ -4903,7 +4916,7 @@ window.PI_CONFIG = {
     }
 
     async refreshFriends() {
-      if (this.hasServer() && this.session && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         try {
           const res = await fetch(this._apiUrl('/api/friends'), {
             headers: { Authorization: `Bearer ${this.session.token}` }
@@ -4932,7 +4945,7 @@ window.PI_CONFIG = {
       const q = String(query || '').trim();
       if (!q) throw new Error(this.i18n.t('friendsNotFound'));
 
-      if (this.hasServer() && this.session && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         const res = await fetch(this._apiUrl('/api/friends/request'), {
           method: 'POST',
           headers: {
@@ -4987,7 +5000,7 @@ window.PI_CONFIG = {
     }
 
     async respondFriendRequest(requestId, action) {
-      if (this.hasServer() && this.session && this.session.token) {
+      if (this._hasServerSession()) {
         const res = await fetch(this._apiUrl('/api/friends/respond'), {
           method: 'POST',
           headers: {
@@ -5007,7 +5020,7 @@ window.PI_CONFIG = {
     }
 
     async removeFriend(friendId) {
-      if (this.hasServer() && this.session && this.session.token && !this.session.token.startsWith('local-') && !this.session.token.startsWith('pi-local-')) {
+      if (this._hasServerSession()) {
         await fetch(this._apiUrl(`/api/friends/${encodeURIComponent(friendId)}`), {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${this.session.token}` }
@@ -5034,7 +5047,7 @@ window.PI_CONFIG = {
         return;
       }
 
-      const token = this.session && this.session.token ? this.session.token : '';
+      const token = this._hasServerSession() ? this.session.token : '';
       const params = new URLSearchParams();
       if (token) params.set('token', token);
       if (clanName) params.set('clan', clanName);

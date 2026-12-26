@@ -222,11 +222,13 @@
     }
 
     hasBackend() {
+      const isHttp = Boolean(global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:'));
+      if (!isHttp) return false;
       if (this.backendUrl) return true;
       if (!this.backendChecked) {
         const host = (global.location && global.location.hostname) || '';
         if (host.endsWith('.github.io')) return false;
-        return global.location.protocol === 'http:' || global.location.protocol === 'https:';
+        return true;
       }
       return this.backendReachable;
     }
