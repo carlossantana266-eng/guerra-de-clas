@@ -350,6 +350,57 @@
     });
   }
 
+  const SPRITE_PATHS = {
+    units: {
+      guerreiro: ['./sprites/guerreiro_0.png', './sprites/guerreiro_1.png', './sprites/guerreiro_2.png', './sprites/guerreiro_3.png'],
+      arqueira: ['./sprites/arqueira_0.png', './sprites/arqueira_1.png', './sprites/arqueira_2.png', './sprites/arqueira_3.png'],
+      cavaleiro: ['./sprites/cavaleiro_0.png', './sprites/cavaleiro_1.png', './sprites/cavaleiro_2.png', './sprites/cavaleiro_3.png'],
+      mago: ['./sprites/mago_0.png', './sprites/mago_1.png', './sprites/mago_2.png', './sprites/mago_3.png'],
+      gigante: ['./sprites/gigante_0.png', './sprites/gigante_1.png', './sprites/gigante_2.png', './sprites/gigante_3.png'],
+      barbaros: ['./sprites/barbaros_0.png', './sprites/barbaros_1.png', './sprites/barbaros_2.png', './sprites/barbaros_3.png']
+    },
+    towers: {
+      blue_archer: './sprites/tower_blue_archer.png',
+      red_archer: './sprites/tower_red_archer.png',
+      blue_king_0: './sprites/tower_blue_king_0.png',
+      blue_king_1: './sprites/tower_blue_king_1.png',
+      red_king_0: './sprites/tower_red_king_0.png',
+      red_king_1: './sprites/tower_red_king_1.png'
+    },
+    cards: {
+      bolafogo: './sprites/card_bolafogo.png',
+      saraivada: './sprites/card_saraivada.png'
+    }
+  };
+
+  function getCardArtHtml(cardId) {
+    const src = (SPRITE_PATHS.cards && SPRITE_PATHS.cards[cardId]) ||
+      (SPRITE_PATHS.units[cardId] && SPRITE_PATHS.units[cardId][0]);
+    if (!src) return CARD_SVGS[cardId] || '';
+    return `<img class="pixel-card-sprite" src="${src}" alt="" draggable="false">`;
+  }
+
+  function preloadGameSprites(onLoad) {
+    const bank = { units: {}, towers: {} };
+    const loadImg = (url) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => { if (onLoad) onLoad(); };
+      img.src = url;
+      return img;
+    };
+    Object.keys(SPRITE_PATHS.units).forEach((id) => {
+      bank.units[id] = SPRITE_PATHS.units[id].map(loadImg);
+    });
+    Object.keys(SPRITE_PATHS.towers).forEach((key) => {
+      bank.towers[key] = loadImg(SPRITE_PATHS.towers[key]);
+    });
+    Object.keys(SPRITE_PATHS.cards).forEach((key) => {
+      loadImg(SPRITE_PATHS.cards[key]);
+    });
+    return bank;
+  }
+
   class GuerraDeClasGame {
     constructor() {
       this.save = loadSave();
@@ -363,6 +414,10 @@
       this.canvas = document.getElementById('game-canvas');
       this.ctx = this.canvas.getContext('2d');
       this.offscreenBg = document.createElement('canvas');
+      this._tintCanvas = document.createElement('canvas');
+      this.sprites = preloadGameSprites(() => {
+        if (this.mode !== 'home') this._render();
+      });
 
       this.hudEnemyEmblem = document.getElementById('hud-enemy-emblem');
       this.hudEnemyName = document.getElementById('hud-enemy-name');
@@ -1218,7 +1273,7 @@
         item.className = 'deck-item';
         item.innerHTML = `
           <div class="deck-item-top">
-            <div class="deck-item-art ${def.type === 'spell' ? 'spell' : ''}">${CARD_SVGS[id]}</div>
+            <div class="deck-item-art ${def.type === 'spell' ? 'spell' : ''}">${getCardArtHtml(id)}</div>
             <div class="deck-item-meta">
               <strong>${cName} · Nv.${lvl}</strong>
               <span>${this.t('energyCost', { cost: def.cost })}</span>
@@ -2333,13 +2388,13 @@
       const tm = this.rival.towerMult;
       this.towers = [
         // Player towers (royal blue)
-        { id: 'pL', side: 'player', kind: 'archer', x: 4.3, y: 22.8, r: 1.32, hp: 1450, maxHp: 1450, dmg: 68, range: 6.3, atkSpeed: 0.9, cd: 0, active: true, alive: true, hitFlash: 0 },
-        { id: 'pR', side: 'player', kind: 'archer', x: 13.7, y: 22.8, r: 1.32, hp: 1450, maxHp: 1450, dmg: 68, range: 6.3, atkSpeed: 0.9, cd: 0, active: true, alive: true, hitFlash: 0 },
-        { id: 'pK', side: 'player', kind: 'king', x: 9.0, y: 26.2, r: 1.7, hp: 2550, maxHp: 2550, dmg: 88, range: 6.9, atkSpeed: 1.0, cd: 0, active: false, alive: true, hitFlash: 0 },
+        { id: 'pL', side: 'player', kind: 'archer', x: 4.3, y: 22.8, r: 1.32, hp: 1450, maxHp: 1450, dmg: 68, range: 6.3, atkSpeed: 0.9, cd: 0, active: true, alive: true, hitFlash: 0, atkAnim: 0 },
+        { id: 'pR', side: 'player', kind: 'archer', x: 13.7, y: 22.8, r: 1.32, hp: 1450, maxHp: 1450, dmg: 68, range: 6.3, atkSpeed: 0.9, cd: 0, active: true, alive: true, hitFlash: 0, atkAnim: 0 },
+        { id: 'pK', side: 'player', kind: 'king', x: 9.0, y: 26.2, r: 1.7, hp: 2550, maxHp: 2550, dmg: 88, range: 6.9, atkSpeed: 1.0, cd: 0, active: false, alive: true, hitFlash: 0, atkAnim: 0 },
         // Enemy towers (crimson/rival)
-        { id: 'eL', side: 'enemy', kind: 'archer', x: 4.3, y: 8.6, r: 1.32, hp: Math.round(1450 * tm), maxHp: Math.round(1450 * tm), dmg: Math.round(66 * tm), range: 6.3, atkSpeed: 0.92, cd: 0, active: true, alive: true, hitFlash: 0 },
-        { id: 'eR', side: 'enemy', kind: 'archer', x: 13.7, y: 8.6, r: 1.32, hp: Math.round(1450 * tm), maxHp: Math.round(1450 * tm), dmg: Math.round(66 * tm), range: 6.3, atkSpeed: 0.92, cd: 0, active: true, alive: true, hitFlash: 0 },
-        { id: 'eK', side: 'enemy', kind: 'king', x: 9.0, y: 5.0, r: 1.7, hp: Math.round(2550 * tm), maxHp: Math.round(2550 * tm), dmg: Math.round(86 * tm), range: 6.9, atkSpeed: 1.0, cd: 0, active: false, alive: true, hitFlash: 0 }
+        { id: 'eL', side: 'enemy', kind: 'archer', x: 4.3, y: 8.6, r: 1.32, hp: Math.round(1450 * tm), maxHp: Math.round(1450 * tm), dmg: Math.round(66 * tm), range: 6.3, atkSpeed: 0.92, cd: 0, active: true, alive: true, hitFlash: 0, atkAnim: 0 },
+        { id: 'eR', side: 'enemy', kind: 'archer', x: 13.7, y: 8.6, r: 1.32, hp: Math.round(1450 * tm), maxHp: Math.round(1450 * tm), dmg: Math.round(66 * tm), range: 6.3, atkSpeed: 0.92, cd: 0, active: true, alive: true, hitFlash: 0, atkAnim: 0 },
+        { id: 'eK', side: 'enemy', kind: 'king', x: 9.0, y: 5.0, r: 1.7, hp: Math.round(2550 * tm), maxHp: Math.round(2550 * tm), dmg: Math.round(86 * tm), range: 6.9, atkSpeed: 1.0, cd: 0, active: false, alive: true, hitFlash: 0, atkAnim: 0 }
       ];
 
       this._resizeCanvas();
@@ -2405,7 +2460,7 @@
         btn.innerHTML = `
           <span class="card-cost tabular">${def.cost}</span>
           <span class="card-lvl">Nv.${lvl}</span>
-          <span class="card-art">${CARD_SVGS[cardId]}</span>
+          <span class="card-art">${getCardArtHtml(cardId)}</span>
           <span class="card-name">${cName}</span>
           <span class="card-hotkey">${idx + 1}</span>
         `;
@@ -2429,7 +2484,7 @@
 
       const nextId = this.deckQueue[0];
       if (nextId) {
-        this.nextCardPreview.innerHTML = CARD_SVGS[nextId];
+        this.nextCardPreview.innerHTML = getCardArtHtml(nextId);
       }
       this._updateDeployHint();
     }
@@ -2472,7 +2527,7 @@
       const dist = Math.hypot(e.clientX - this.dragState.startX, e.clientY - this.dragState.startY);
       if (dist > 14) {
         this.dragState.moved = true;
-        this.dragGhost.innerHTML = CARD_SVGS[this.dragState.cardId];
+        this.dragGhost.innerHTML = getCardArtHtml(this.dragState.cardId);
         this.dragGhost.style.left = `${e.clientX}px`;
         this.dragGhost.style.top = `${e.clientY}px`;
         this.dragGhost.classList.remove('hidden');
@@ -2757,6 +2812,7 @@
       this.towers.forEach((tw) => {
         if (!tw.alive) return;
         if (tw.hitFlash > 0) tw.hitFlash = Math.max(0, tw.hitFlash - dt * 4);
+        if (tw.atkAnim > 0) tw.atkAnim = Math.max(0, tw.atkAnim - dt * 2.8);
         if (!tw.active) {
           // Activate king tower if damaged or an ally archer tower fell
           const allyLost = this.towers.some((o) => o.side === tw.side && o.kind === 'archer' && !o.alive);
@@ -2778,6 +2834,7 @@
           }
           if (best) {
             tw.cd = tw.atkSpeed;
+            tw.atkAnim = 1;
             this.projectiles.push({
               side: tw.side,
               kind: 'arrow',
@@ -3665,6 +3722,8 @@
       const isKing = tw.kind === 'king';
       const w = (isKing ? 2.45 : 1.95) * s;
       const h = (isKing ? 2.2 : 2.0) * s;
+
+      if (this._drawTowerSprite(tw, ctx, s, x, y, isKing)) return;
       const teamMain = tw.side === 'player' ? '#2157b2' : (this.rival.banner || '#b82d32');
       const teamLight = tw.side === 'player' ? '#4d8ef0' : '#e05257';
 
@@ -3786,6 +3845,8 @@
       const x = u.x * s;
       const y = u.y * s;
       const r = u.radius * s * pop;
+
+      if (this._drawUnitSprite(u, ctx, s, x, y, r, pop)) return;
       const team = u.side === 'player' ? '#2157b2' : '#c02d32';
       const teamBright = u.side === 'player' ? '#5ea0ff' : '#f06469';
 
@@ -3942,6 +4003,173 @@
         ctx.fillStyle = u.side === 'player' ? '#4ca3ff' : '#ef4444';
         ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), bh);
       }
+    }
+
+    _drawTintedFlash(ctx, img, x, y, w, h, alpha) {
+      if (!img || alpha <= 0.01) return;
+      const tc = this._tintCanvas;
+      const cw = Math.max(2, Math.ceil(w));
+      const ch = Math.max(2, Math.ceil(h));
+      if (tc.width < cw) tc.width = cw;
+      if (tc.height < ch) tc.height = ch;
+      const tctx = tc.getContext('2d');
+      tctx.clearRect(0, 0, cw, ch);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.drawImage(img, 0, 0, cw, ch);
+      tctx.globalCompositeOperation = 'source-in';
+      tctx.fillStyle = '#ffffff';
+      tctx.fillRect(0, 0, cw, ch);
+      tctx.globalCompositeOperation = 'source-over';
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(tc, 0, 0, cw, ch, x, y, w, h);
+      ctx.restore();
+    }
+
+    _drawTowerSprite(tw, ctx, s, x, y, isKing) {
+      const bank = this.sprites && this.sprites.towers;
+      if (!bank) return false;
+      const sideKey = tw.side === 'player' ? 'blue' : 'red';
+      const sprKey = isKing ? `${sideKey}_king_${tw.active ? 1 : 0}` : `${sideKey}_archer`;
+      const img = bank[sprKey];
+      if (!img || !img.complete || img.naturalWidth <= 0) return false;
+
+      const dh = (isKing ? 4.55 : 3.85) * s;
+      const dw = dh * (img.naturalWidth / img.naturalHeight);
+      const baseY = y + (isKing ? 1.40 : 1.05) * s;
+      const recoil = tw.atkAnim > 0 ? Math.sin(tw.atkAnim * Math.PI) * 0.08 * s : 0;
+      const drawX = x - dw / 2;
+      const drawY = baseY - dh - recoil;
+
+      // Ground shadow & subtle team aura
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(x, baseY - dh * 0.04, dw * 0.41, dh * 0.085, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isKing && tw.active) {
+        ctx.strokeStyle = tw.side === 'player' ? 'rgba(96, 165, 250, 0.72)' : 'rgba(248, 113, 113, 0.72)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(x, baseY - dh * 0.05, dw * 0.45, dh * 0.1, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, drawX, drawY, dw, dh);
+      ctx.restore();
+
+      if (tw.hitFlash > 0) {
+        this._drawTintedFlash(ctx, img, drawX, drawY, dw, dh, Math.min(0.62, tw.hitFlash * 0.62));
+      }
+
+      // Crisp Clash-style tower HP bar anchored cleanly above spire
+      const bw = (isKing ? 2.55 : 2.1) * s;
+      const bh = Math.max(6, 0.28 * s);
+      const bx = x - bw / 2;
+      const by = Math.max(4, drawY - bh - 3);
+      const pct = Math.max(0, tw.hp / tw.maxHp);
+
+      ctx.fillStyle = 'rgba(12, 16, 24, 0.85)';
+      ctx.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = tw.side === 'player' ? '#3b82f6' : '#ef4444';
+      ctx.fillRect(bx, by, bw * pct, bh);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.fillRect(bx, by, bw * pct, Math.max(1.5, bh * 0.35));
+
+      return true;
+    }
+
+    _drawUnitSprite(u, ctx, s, x, y, r, pop) {
+      const bank = this.sprites && this.sprites.units && this.sprites.units[u.cardId];
+      if (!bank) return false;
+
+      let frameIdx = 0;
+      if (u.atkAnim > 0.14) {
+        frameIdx = 2;
+      } else if (u.spawnPop > 0.10) {
+        frameIdx = 3;
+      } else {
+        frameIdx = Math.floor(u.walkPhase / 2.6) % 2;
+      }
+      const img = bank[frameIdx] || bank[0];
+      if (!img || !img.complete || img.naturalWidth <= 0) return false;
+
+      const scaleMap = {
+        arqueira: 2.18,
+        barbaros: 2.30,
+        guerreiro: 2.45,
+        mago: 2.72,
+        cavaleiro: 2.74,
+        gigante: 3.32
+      };
+      const dh = (scaleMap[u.cardId] || 2.45) * s * pop;
+      const dw = dh * (img.naturalWidth / img.naturalHeight);
+      const groundY = y + r * 0.45;
+
+      // Ground shadow + team ring
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(x, groundY + 1, r * 1.12, r * 0.44, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = u.side === 'player' ? 'rgba(37, 99, 235, 0.26)' : 'rgba(220, 38, 38, 0.28)';
+      ctx.strokeStyle = u.side === 'player' ? '#60a5fa' : '#f87171';
+      ctx.lineWidth = Math.max(1.5, 0.085 * s);
+      ctx.beginPath();
+      ctx.ellipse(x, groundY, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (u.charging) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = Math.max(1.8, 0.1 * s);
+        ctx.beginPath();
+        ctx.ellipse(x, groundY, r * 1.28, r * 0.52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const lunge = u.atkAnim > 0 ? Math.sin(u.atkAnim * Math.PI) * 0.16 * s : 0;
+      const hop = Math.abs(Math.sin(u.walkPhase)) * 0.08 * s;
+      const lx = x + Math.cos(u.facing) * lunge;
+      const ly = groundY + Math.sin(u.facing) * lunge * 0.45 - hop;
+      const flipX = Math.cos(u.facing) < -0.18;
+
+      ctx.save();
+      ctx.translate(lx, ly);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, -dw / 2, -dh, dw, dh);
+      if (u.hitFlash > 0) {
+        this._drawTintedFlash(ctx, img, -dw / 2, -dh, dw, dh, Math.min(0.65, u.hitFlash * 0.65));
+      }
+      ctx.restore();
+
+      // Compact HP bar floating cleanly above unit head
+      const bw = Math.max(22, r * 2.35);
+      const bh = Math.max(4, 0.2 * s);
+      const bx = lx - bw / 2;
+      const by = Math.max(4, ly - dh * 0.92 - bh);
+      const pct = Math.max(0, u.hp / u.maxHp);
+
+      ctx.fillStyle = 'rgba(10, 14, 20, 0.84)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = u.side === 'player' ? '#4ca3ff' : '#ef4444';
+      ctx.fillRect(bx, by, bw * pct, bh);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.fillRect(bx, by, bw * pct, Math.max(1.2, bh * 0.35));
+
+      return true;
     }
   }
 
