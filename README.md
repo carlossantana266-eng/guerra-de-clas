@@ -17,7 +17,7 @@ Jogo de estratégia medieval em tempo real com **Loja integrada à Pi Network (`
 - **Conta & Login (Google, Facebook, X, Pi Network ou Senha)**: crie ou acesse sua conta com **Google**, **Facebook**, **X (antigo Twitter)**, **Pi Network** ou usuário/senha (`scrypt` no servidor + vinculação rápida local no APK/GitHub Pages, com suporte opcional a OAuth 2.0 PKCE real via Auth0 em `web/pi-config.js`), gerando seu código exclusivo `#GDC-...`.
 - **Chat ao Vivo**: salas **Global**, **Clã** e mensagens privadas (**Amigos**) em tempo real via SSE (`/api/chat/stream`) no backend Node.js ou `BroadcastChannel` local offline, com reações rápidas.
 - **Amigos & Duelos Amistosos**: adicione jogadores por `@nome` ou código `#GDC-...`, aceite solicitações e clique em **Desafiar** para enfrentar amigos na arena.
-- **8 cartas jogáveis e melhoráveis (Nível 1 a 5)**: Guerreiro, Arqueiras, Cavaleiro (investida 2×), Mago (dano em área), Gigante (foca torres), Bárbaros, Bola de Fogo e Saraivada.
+- **8 cartas jogáveis e melhoráveis (Nível 1 a 30)**: Guerreiro, Arqueiras, Cavaleiro (investida 2×), Mago (dano em área), Gigante (foca torres), Bárbaros, Bola de Fogo e Saraivada.
 - **Loja do Clã integrada à Pi Network (`Loja π`)**:
   - **Punhado de Ouro** (`0.5 π` → +500 Ouro)
   - **Baú do Tesouro** (`1.2 π` → +1.500 Ouro)

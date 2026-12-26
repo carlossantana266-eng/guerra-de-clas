@@ -270,13 +270,18 @@
   };
 
   const ALL_CARD_IDS = Object.keys(CARD_DEFS);
+  const MAX_CARD_LEVEL = 30;
 
   function levelMult(lvl) {
     return 1 + (lvl - 1) * 0.12;
   }
 
   function upgradeCost(lvl) {
-    return [0, 75, 160, 290, 480][lvl] || 9999;
+    if (lvl >= MAX_CARD_LEVEL) return 0;
+    const early = [0, 75, 160, 290, 480];
+    if (early[lvl]) return early[lvl];
+    const step = lvl - 4;
+    return Math.round((480 + step * 140 + step * (step - 1) * 15) / 10) * 10;
   }
 
   function defaultSave() {
@@ -1199,7 +1204,7 @@
         const def = CARD_DEFS[id];
         const lvl = this.save.levels[id] || 1;
         const mult = levelMult(lvl);
-        const isMax = lvl >= 5;
+        const isMax = lvl >= MAX_CARD_LEVEL;
         const cost = upgradeCost(lvl);
         const canAfford = !isMax && this.save.gold >= cost;
         const cName = this.t(`cards.${id}.name`);
@@ -2232,7 +2237,7 @@
         notes.push(`+${item.gold}`);
       }
       if (item.upgradeRandomCard) {
-        const upgradable = ALL_CARD_IDS.filter((id) => (this.save.levels[id] || 1) < 5);
+        const upgradable = ALL_CARD_IDS.filter((id) => (this.save.levels[id] || 1) < MAX_CARD_LEVEL);
         if (upgradable.length > 0) {
           const chosen = upgradable[Math.floor(Math.random() * upgradable.length)];
           this.save.levels[chosen] = (this.save.levels[chosen] || 1) + 1;
