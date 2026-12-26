@@ -2624,6 +2624,29 @@ kbd {
   cursor: not-allowed;
 }
 
+#auth-profile-subnote {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #b45309;
+  font-weight: 700;
+}
+
+#btn-auth-apk-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}
+
+#auth-profile-subnote.hidden,
+#btn-auth-apk-return.hidden,
+#btn-auth-reconnect.hidden {
+  display: none;
+}
+
 .code-link-box {
   margin-top: 0.65rem;
   padding-top: 0.65rem;

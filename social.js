@@ -388,6 +388,30 @@
       return /^[a-z0-9.-]+(:\d+)?$/i.test(host);
     }
 
+    canLaunchExternalAuth0() {
+      if (this.isPiExclusiveAuth()) return false;
+      const cfg = global.PI_CONFIG && global.PI_CONFIG.auth0;
+      if (!cfg || !cfg.domain || !cfg.clientId) return false;
+      const hasNative = Boolean(
+        global.GuerraAndroidBridge &&
+        typeof global.GuerraAndroidBridge.openAuthInBrowser === 'function'
+      );
+      return Boolean(hasNative && this.pi && this.pi.isApkContainer());
+    }
+
+    startAuth0FromApk(provider) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
+      if (!this.canLaunchExternalAuth0()) return false;
+      if (this.hasServer()) {
+        fetch(this._apiUrl('/health'), { cache: 'no-store', keepalive: true }).catch(() => {});
+      }
+      const prov = provider === 'facebook' || provider === 'x' ? provider : 'google';
+      const target = `https://carlossantana266-eng.github.io/guerra-de-clas/?apk_oauth=${encodeURIComponent(prov)}`;
+      return Boolean(global.GuerraAndroidBridge.openAuthInBrowser(target));
+    }
+
     _canonicalRedirectUri() {
       const cleanPath = (global.location.pathname || '/').replace(/\/index\.html$/i, '/');
       return `${global.location.origin}${cleanPath}`;
@@ -409,12 +433,15 @@
       saveJson(SOCIAL_SAVED_KEY, next);
     }
 
-    async startAuth0SocialLogin(provider) {
+    async startAuth0SocialLogin(provider, opts) {
       if (this.isPiExclusiveAuth()) {
         throw new Error(this.i18n.t('authPiOnlyRequired'));
       }
       if (!this.isAuth0Configured()) {
         throw new Error('Auth0 não configurado.');
+      }
+      if (this.hasServer()) {
+        fetch(this._apiUrl('/health'), { cache: 'no-store', keepalive: true }).catch(() => {});
       }
       const cfg = global.PI_CONFIG.auth0;
       const domain = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
@@ -432,7 +459,8 @@
           provider,
           domain,
           clientId,
-          redirectUri
+          redirectUri,
+          apkHandoff: Boolean(opts && opts.apkHandoff)
         }));
       } catch {
         throw new Error(this.i18n.t('authErrServer'));
@@ -512,10 +540,13 @@
 
       if (this.pi) await this.pi.probeBackend();
       if (this.hasServer()) {
+        const backoffMs = [1500, 3000, 5000, 8000];
         let lastErr = null;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
+        for (let attempt = 0; attempt <= backoffMs.length; attempt += 1) {
+          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
           try {
-            const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
+            const opts = {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -526,12 +557,22 @@
                 clanEmblem,
                 crowns
               })
-            });
+            };
+            if (ctrl) opts.signal = ctrl.signal;
+            const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), opts);
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.user) {
+              if (typeof data.isAdmin === 'boolean') data.user.isAdmin = data.isAdmin;
               this._rememberSocialAccount(pending.provider, data.user.email || data.user.username, data.user);
               this._saveSession(data.token, data.user, pending.provider);
-              return { ok: true, user: data.user };
+              let apkHandoffCode = '';
+              if (pending.apkHandoff) {
+                try {
+                  const lc = await this.createLinkCode();
+                  if (lc && lc.code) apkHandoffCode = lc.code;
+                } catch (_) {}
+              }
+              return { ok: true, user: data.user, apkHandoffCode };
             }
             if (res.status === 401 || res.status === 400) {
               const authErr = new Error(data.error || this.i18n.t('authErrServer'));
@@ -542,12 +583,14 @@
           } catch (err) {
             if (err && err.fatal) throw err;
             lastErr = err;
+          } finally {
+            if (timer) clearTimeout(timer);
           }
-          if (attempt < 2) {
-            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          if (attempt < backoffMs.length) {
+            await new Promise((r) => setTimeout(r, backoffMs[attempt]));
           }
         }
-        void lastErr;
+        throw lastErr || new Error(this.i18n.t('authErrServer'));
       }
 
       const userInfoRes = await fetch(`${scheme}://${pending.domain}/userinfo`, {
@@ -678,6 +721,15 @@
       );
     }
 
+    isLocalOnlySession() {
+      const tok = this.session && this.session.token;
+      return Boolean(
+        this.session &&
+        this.session.user &&
+        (!tok || tok.startsWith('local-') || tok.startsWith('pi-local-') || tok.startsWith('oauth-'))
+      );
+    }
+
     async fetchSessionUser() {
       if (!this._hasServerSession()) return this.getUser();
       try {
@@ -687,6 +739,11 @@
             Authorization: `Bearer ${this.session.token}`
           }
         });
+        if (res.status === 401) {
+          this.logout();
+          this._emit('auth_expired', { reason: 'expired' });
+          return null;
+        }
         if (!res.ok) return this.getUser();
         const data = await res.json();
         if (data && data.moderation) {
@@ -744,6 +801,7 @@
       if (!res.ok || !data.user || !data.token) {
         throw new Error(data.error || this.i18n.t('authErrBadCreds'));
       }
+      if (typeof data.isAdmin === 'boolean') data.user.isAdmin = data.isAdmin;
       const mode = data.provider || data.user.provider || 'server';
       this._saveSession(data.token, data.user, mode);
       this.connectStream(data.user.clanName);

@@ -461,6 +461,21 @@
       this._friendlyOpponent = null;
 
       const bootstrapPromise = (async () => {
+        if (this.social && !this.social.isPiExclusiveAuth()) {
+          try {
+            const q = new URLSearchParams(window.location.search || '');
+            const apkOauth = q.get('apk_oauth');
+            if (apkOauth && this.social.isAuth0Configured()) {
+              if (window.history && typeof window.history.replaceState === 'function') {
+                const cleanPath = (window.location.pathname || '/').replace(/\/index\.html$/i, '/');
+                window.history.replaceState({}, document.title, cleanPath);
+              }
+              await this.social.startAuth0SocialLogin(apkOauth, { apkHandoff: true });
+              return;
+            }
+          } catch (_) {}
+        }
+
         if (this.social && typeof this.social.handleOAuthCallback === 'function') {
           try {
             const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
@@ -469,6 +484,20 @@
               await this._syncAdminPrivileges();
               this._renderHome();
               this._updateSocialBadges();
+              if (oauthRes.apkHandoffCode) {
+                this._pendingApkReturnCode = oauthRes.apkHandoffCode;
+                if (this.dlgAuth) {
+                  this._renderAuthDialog();
+                  if (!this.dlgAuth.open) this.dlgAuth.showModal();
+                  const formatted = this.t('authLinkCodeMsg', { code: oauthRes.apkHandoffCode });
+                  this._showAuthFeedback(formatted, 'ok');
+                }
+                setTimeout(() => {
+                  try {
+                    window.location.href = `guerradeclas://auth?code=${encodeURIComponent(oauthRes.apkHandoffCode)}`;
+                  } catch (_) {}
+                }, 180);
+              }
             }
           } catch (err) {
             if (this.dlgAuth) {
@@ -490,7 +519,7 @@
             await this._syncAdminPrivileges();
           }
           this._renderHome();
-          if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+          if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog(true);
           if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
           if (this.dlgChat && this.dlgChat.open) this._renderChatDialog();
         }
@@ -541,6 +570,16 @@
         }
         this.social.onChange((evType, payload) => {
           this._updateSocialBadges();
+          if (evType === 'auth_expired') {
+            this._adminHomeSeeded = false;
+            this._renderHome();
+            if (this.dlgAuth) {
+              this._renderAuthDialog();
+              if (!this.dlgAuth.open) this.dlgAuth.showModal();
+              this._showAuthFeedback(this.t('authSessionExpired'), 'err');
+            }
+            return;
+          }
           if (evType === 'auth' || evType === 'social_sync') {
             const u = this.social.getUser();
             if (u && u.clanName) this.save.clanName = u.clanName;
@@ -1047,28 +1086,30 @@
           }
         });
       }
+      const btnAuthReconnect = document.getElementById('btn-auth-reconnect');
+      if (btnAuthReconnect) {
+        btnAuthReconnect.addEventListener('click', () => {
+          if (!this.social) return;
+          this.sound.playSelect();
+          this.social.logout();
+          this._adminHomeSeeded = false;
+          this._pendingApkReturnCode = '';
+          this._clearAuthFeedback();
+          this._renderAuthDialog();
+          this._renderHome();
+        });
+      }
       if (formCodeLogin) {
         formCodeLogin.addEventListener('submit', async (e) => {
           e.preventDefault();
-          if (!this.social || typeof this.social.exchangeLinkCode !== 'function') return;
           const inp = document.getElementById('code-login-input');
           const subBtn = document.getElementById('btn-code-login-submit');
           const code = inp ? inp.value.trim() : '';
           if (!code) return;
           if (subBtn) subBtn.disabled = true;
           try {
-            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
-            const res = await this.social.exchangeLinkCode(code, this.save.clanName, this.save.clanEmblem, totalCrowns);
-            if (inp) inp.value = '';
-            this.sound.playUpgrade();
-            await this._syncAdminPrivileges();
-            this._renderHome();
-            if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
-            const uname = (res && res.user && res.user.username) || '';
-            const okMsg = this.t('authCodeLoginOk', { user: uname });
-            this._showAuthFeedback(okMsg.includes(uname) ? okMsg : `${okMsg} @${uname}`, 'ok');
-          } catch (err) {
-            this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+            const ok = await this._handleApkAuthDeepLink(code);
+            if (ok && inp) inp.value = '';
           } finally {
             if (subBtn) subBtn.disabled = false;
           }
@@ -1364,6 +1405,8 @@
       setText('btn-auth-admin-grant', 'adminAuthGrantBtn');
       setText('btn-auth-open-mod', 'modAdminBtn');
       setText('btn-auth-link-code', 'authLinkCodeBtn');
+      setText('btn-auth-apk-return', 'authApkReturnBtn');
+      setText('btn-auth-reconnect', 'authReconnectBtn');
       setText('lbl-code-login', 'authCodeLoginLabel');
       setText('btn-code-login-submit', 'authCodeLoginBtn');
       setText('dialog-report-title', 'reportTitle');
@@ -1689,7 +1732,7 @@
       el.className = 'shop-feedback hidden';
     }
 
-    _switchAuthTab(tabName) {
+    _switchAuthTab(tabName, preserveFeedback = false) {
       const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
       const active = exclusive ? 'pi' : tabName;
       this._activeAuthTab = active;
@@ -1705,7 +1748,7 @@
       if (socialSec) socialSec.classList.toggle('hidden', exclusive || active === 'pi');
       const codeLoginForm = document.getElementById('form-code-login');
       if (codeLoginForm) codeLoginForm.classList.toggle('hidden', exclusive || active === 'pi');
-      this._clearAuthFeedback();
+      if (!preserveFeedback) this._clearAuthFeedback();
     }
 
     async _handleSocialProviderClick(provider) {
@@ -1720,6 +1763,17 @@
         try {
           await this.social.startAuth0SocialLogin(provider);
           return;
+        } catch (err) {
+          this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          return;
+        }
+      }
+      if (typeof this.social.canLaunchExternalAuth0 === 'function' && this.social.canLaunchExternalAuth0()) {
+        try {
+          if (this.social.startAuth0FromApk(provider)) {
+            this._showAuthFeedback(this.t('authApkBrowserOpened'), 'info');
+            return;
+          }
         } catch (err) {
           this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
           return;
@@ -1975,7 +2029,36 @@
       return true;
     }
 
-    _renderAuthDialog() {
+    async _handleApkAuthDeepLink(rawCode) {
+      if (!this.social || typeof this.social.exchangeLinkCode !== 'function') return false;
+      if (this.pi && this.pi.isPiExclusiveAuth()) return false;
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return false;
+      try {
+        const res = await this.social.exchangeLinkCode(code);
+        this.sound.playUpgrade();
+        this._pendingApkReturnCode = '';
+        await this._syncAdminPrivileges();
+        this._renderHome();
+        if (this.dlgAuth) {
+          this._renderAuthDialog();
+          if (!this.dlgAuth.open) this.dlgAuth.showModal();
+          const uname = (res && ((res.user && res.user.username) || res.username)) || '';
+          const okMsg = this.t('authCodeLoginOk', { user: uname });
+          this._showAuthFeedback(okMsg.includes(uname) ? okMsg : `${okMsg} @${uname}`, 'ok');
+        }
+        return true;
+      } catch (err) {
+        if (this.dlgAuth) {
+          this._renderAuthDialog();
+          if (!this.dlgAuth.open) this.dlgAuth.showModal();
+          this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+        }
+        return false;
+      }
+    }
+
+    _renderAuthDialog(preserveFeedback = false) {
       const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
@@ -2005,6 +2088,29 @@
         const modeText = this.t(modeKey);
         modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
         modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
+
+        const isLocalOnly = Boolean(
+          this.social &&
+          typeof this.social.isLocalOnlySession === 'function' &&
+          this.social.isLocalOnlySession() &&
+          this.social.hasServer()
+        );
+        const subnoteEl = document.getElementById('auth-profile-subnote');
+        if (subnoteEl) {
+          if (isLocalOnly) {
+            subnoteEl.textContent = this.t('authLocalReconnectNote');
+            subnoteEl.classList.remove('hidden');
+          } else if (user.email) {
+            subnoteEl.textContent = user.email;
+            subnoteEl.classList.remove('hidden');
+          } else {
+            subnoteEl.textContent = '';
+            subnoteEl.classList.add('hidden');
+          }
+        }
+        const reconnectBtn = document.getElementById('btn-auth-reconnect');
+        if (reconnectBtn) reconnectBtn.classList.toggle('hidden', !isLocalOnly);
+
         const grantBtn = document.getElementById('btn-auth-admin-grant');
         if (grantBtn) grantBtn.classList.toggle('hidden', !user.isAdmin);
         const modBtn = document.getElementById('btn-auth-open-mod');
@@ -2013,6 +2119,18 @@
         if (linkCodeBtn) {
           const canLink = Boolean(this.social && typeof this.social._hasServerSession === 'function' && this.social._hasServerSession());
           linkCodeBtn.classList.toggle('hidden', !canLink);
+        }
+        const apkReturnBtn = document.getElementById('btn-auth-apk-return');
+        if (apkReturnBtn) {
+          const showApkRet = Boolean(
+            !exclusive &&
+            this._pendingApkReturnCode &&
+            !(this.pi && typeof this.pi.isApkContainer === 'function' && this.pi.isApkContainer())
+          );
+          if (showApkRet) {
+            apkReturnBtn.setAttribute('href', `guerradeclas://auth?code=${encodeURIComponent(this._pendingApkReturnCode)}`);
+          }
+          apkReturnBtn.classList.toggle('hidden', !showApkRet);
         }
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
       } else if (!exclusive && this._socialProvider && socialView) {
@@ -2025,7 +2143,7 @@
         profView.classList.add('hidden');
         guestView.classList.remove('hidden');
         if (socialView) socialView.classList.add('hidden');
-        this._switchAuthTab(exclusive ? 'pi' : (this._activeAuthTab || 'signin'));
+        this._switchAuthTab(exclusive ? 'pi' : (this._activeAuthTab || 'signin'), preserveFeedback);
       }
 
       const langWrap = document.getElementById('auth-lang-buttons');

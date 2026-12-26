@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=16" />
+  <link rel="stylesheet" href="./styles.css?v=17" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -275,6 +275,7 @@
           <div class="auth-user-meta">
             <strong id="auth-profile-name">@Usuario</strong>
             <span id="auth-profile-mode">Conta no Servidor</span>
+            <small id="auth-profile-subnote" class="hidden"></small>
           </div>
         </div>
         <div class="friend-code-box">
@@ -285,6 +286,8 @@
         <button id="btn-auth-admin-grant" class="btn-admin-grant hidden" type="button">👑 Conceder Ouro &amp; VIP (Admin)</button>
         <button id="btn-auth-open-mod" class="btn-secondary btn-mod-admin hidden" type="button">🛡️ Moderação</button>
         <button id="btn-auth-link-code" class="btn-secondary hidden" type="button">🔗 Código de Sessão</button>
+        <a id="btn-auth-apk-return" class="btn-primary hidden" href="guerradeclas://auth" rel="noopener">📲 Voltar para o APK</a>
+        <button id="btn-auth-reconnect" class="btn-primary hidden" type="button">🔄 Reconectar Conta (Admin/Online)</button>
         <button id="btn-auth-logout" class="btn-secondary btn-danger-soft" type="button">Sair da Conta</button>
       </div>
 
@@ -692,12 +695,12 @@
   </dialog>
 
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script src="./i18n.js?v=16"></script>
-  <script src="./pi-config.js?v=16"></script>
-  <script src="./pi-bridge.js?v=16"></script>
-  <script src="./social.js?v=16"></script>
-  <script src="./audio.js?v=16"></script>
-  <script src="./game.js?v=16"></script>
+  <script src="./i18n.js?v=17"></script>
+  <script src="./pi-config.js?v=17"></script>
+  <script src="./pi-bridge.js?v=17"></script>
+  <script src="./social.js?v=17"></script>
+  <script src="./audio.js?v=17"></script>
+  <script src="./game.js?v=17"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
