@@ -680,6 +680,82 @@ function renderLegalPage(kind) {
 </html>`;
 }
 
+function renderMediaPage() {
+  const squares = [
+    { file: 'guerra-de-clas-1-icone-400x400.png', title: 'Escudo Oficial (400×400)', meta: '400x400 px · ~311 KB · PNG' },
+    { file: 'guerra-de-clas-2-arena-400x400.png', title: 'Arena Medieval (400×400)', meta: '400x400 px · ~316 KB · PNG' },
+    { file: 'guerra-de-clas-3-tesouro-400x400.png', title: 'Baú Real e Cartas (400×400)', meta: '400x400 px · ~314 KB · PNG' }
+  ];
+  const previews = [
+    { file: 'guerra-de-clas-1-inicio-750x1500.png', title: 'Tela Inicial Mainnet (750×1500)', meta: '750x1500 px · ~135 KB · PNG' },
+    { file: 'guerra-de-clas-2-batalha-750x1500.png', title: 'Batalha na Arena (750×1500)', meta: '750x1500 px · ~88 KB · PNG' },
+    { file: 'guerra-de-clas-3-loja-750x1500.png', title: 'Loja do Clã Pi (750×1500)', meta: '750x1500 px · ~86 KB · PNG' }
+  ];
+  const card = (item, cls) => `
+    <article class="m-card">
+      <img src="/midia/${item.file}" alt="${item.title}" class="m-thumb ${cls}" />
+      <div class="m-info">
+        <h3>${item.title}</h3>
+        <p>${item.meta}</p>
+        <a class="m-dl" href="/midia/${item.file}?download=1" download="${item.file}">Baixar PNG original</a>
+      </div>
+    </article>`;
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a2a" />
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png" />
+  <title>Imagens Pi Developer Portal — Guerra de Clãs</title>
+  <style>
+    :root { --bg: #1b2e22; --parchment: #f6eedc; --border: #cbb484; --ink: #241a0d; --gold: #e6b333; --royal: #1c4c9c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); padding: 1rem; line-height: 1.5; }
+    .wrap { max-width: 760px; margin: 0 auto; background: var(--parchment); border: 2px solid var(--border); border-radius: 16px; overflow: hidden; }
+    header { background: #203929; color: #fdf6e6; padding: 1.25rem 1.4rem; border-bottom: 3px solid var(--gold); }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.35rem; color: #ffd666; }
+    header p { margin: 0; font-size: 0.92rem; color: #e6dcc7; }
+    main { padding: 1.25rem 1.4rem; }
+    h2 { margin: 0 0 0.85rem; font-size: 1.08rem; color: #1c3a28; }
+    section + section { margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid rgba(102,82,57,0.22); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; }
+    .m-card { background: #fffaf0; border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .m-thumb { width: 100%; height: auto; border-radius: 8px; border: 1px solid rgba(0,0,0,0.12); background: #1b2e22; }
+    .m-thumb.sq { aspect-ratio: 1 / 1; object-fit: cover; }
+    .m-thumb.pv { aspect-ratio: 1 / 2; object-fit: contain; }
+    .m-info h3 { margin: 0 0 0.2rem; font-size: 0.94rem; }
+    .m-info p { margin: 0 0 0.55rem; font-size: 0.82rem; color: #5c4932; }
+    .m-dl { display: inline-block; padding: 0.48rem 0.8rem; border-radius: 8px; background: var(--royal); color: #fff; font-weight: 700; font-size: 0.85rem; text-decoration: none; }
+    footer { padding: 0.9rem 1.4rem; background: #eadcc0; font-size: 0.86rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🛡️ Imagens Oficiais para o Pi Develop</h1>
+      <p>Toque em <strong>Baixar PNG original</strong> para salvar o arquivo exato sem compressão do navegador.</p>
+    </header>
+    <main>
+      <section>
+        <h2>Intro Preview Image (400×400 px · máx. 1 MB)</h2>
+        <div class="grid">${squares.map((s) => card(s, 'sq')).join('')}</div>
+      </section>
+      <section>
+        <h2>Previews (750×1500 px · máx. 1 MB)</h2>
+        <div class="grid">${previews.map((p) => card(p, 'pv')).join('')}</div>
+      </section>
+    </main>
+    <footer>
+      <span>Guerra de Clãs v1.0.0</span>
+      <span><a href="/">Abrir Jogo</a> · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></span>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
 function sendHtml(res, status, html) {
   res.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8',
@@ -689,7 +765,7 @@ function sendHtml(res, status, html) {
   res.end(html);
 }
 
-function serveStatic(reqPath, res) {
+function serveStatic(reqPath, res, forceDownload) {
   let cleanPath = reqPath === '/' ? '/index.html' : reqPath;
   try {
     cleanPath = decodeURIComponent(cleanPath);
@@ -711,11 +787,15 @@ function serveStatic(reqPath, res) {
     }
     const ext = path.extname(resolved).toLowerCase();
     const isVolatile = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest';
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': isVolatile ? 'no-cache' : 'public, max-age=3600'
-    });
+    };
+    if (forceDownload) {
+      headers['Content-Disposition'] = `attachment; filename="${path.basename(resolved)}"`;
+    }
+    res.writeHead(200, headers);
     res.end(content);
   });
 }
@@ -754,6 +834,16 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && (pathname === '/privacidade' || pathname === '/privacidade/')) {
       sendHtml(res, 200, renderLegalPage('privacy'));
+      return;
+    }
+
+    if (req.method === 'GET' && (pathname === '/midia' || pathname === '/midia/')) {
+      sendHtml(res, 200, renderMediaPage());
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/midia/')) {
+      serveStatic(pathname, res, url.searchParams.get('download') === '1');
       return;
     }
 
