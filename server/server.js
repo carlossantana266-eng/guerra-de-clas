@@ -13,7 +13,18 @@ const PI_VALIDATION_KEY = (process.env.PI_VALIDATION_KEY || '').trim();
 const PI_API_BASE = (process.env.PI_API_BASE || 'https://api.minepi.com').replace(/\/+$/, '');
 const AUTH0_DOMAIN = (process.env.AUTH0_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
+const APP_VERSION = '1.0.0';
 const SOCIAL_PROVIDERS = new Set(['google', 'facebook', 'x']);
+const ADMIN_GRANT_ITEMS = ['pacote_fundador', 'passe_cla'];
+const ADMIN_GRANT_EMBLEMS = ['⚡', '💎'];
+const ADMIN_GRANT_GOLD = 99999;
+const ADMIN_GOLD_BOOST_PCT = 50;
+const ADMIN_USERS_SET = new Set(
+  String(process.env.ADMIN_USERS || '')
+    .split(',')
+    .map((s) => s.trim().replace(/^@+/, '').toLowerCase())
+    .filter((s) => s.length >= 2)
+);
 const WEB_DIR = path.resolve(__dirname, '../web');
 const DATA_DIR = path.resolve(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
@@ -234,8 +245,38 @@ function ensureUniqueUsername(social, rawCandidate, excludeUserId) {
   return candidate;
 }
 
-function publicUser(u, onlineIds) {
+function isUserAdmin(u) {
+  if (!u || ADMIN_USERS_SET.size === 0) return false;
+  if (!u.isPi && !u.oauthSub) return false;
+  const candidates = [
+    u.usernameLower,
+    u.username,
+    u.piUid,
+    u.oauthEmail,
+    u.oauthHandle,
+    u.oauthName,
+    u.oauthSub
+  ];
+  return candidates.some((v) => {
+    if (typeof v !== 'string') return false;
+    const norm = v.trim().replace(/^@+/, '').toLowerCase();
+    return norm.length >= 2 && ADMIN_USERS_SET.has(norm);
+  });
+}
+
+function adminGrantsPayload() {
   return {
+    gold: ADMIN_GRANT_GOLD,
+    ownedItems: [...ADMIN_GRANT_ITEMS],
+    unlockedEmblems: [...ADMIN_GRANT_EMBLEMS],
+    goldBoostPct: ADMIN_GOLD_BOOST_PCT,
+    vipFrame: true
+  };
+}
+
+function publicUser(u, onlineIds, includeAdminDetails = false) {
+  const isAdmin = includeAdminDetails ? isUserAdmin(u) : false;
+  const base = {
     id: u.id,
     username: u.username,
     friendCode: u.friendCode,
@@ -247,6 +288,17 @@ function publicUser(u, onlineIds) {
     isBot: Boolean(u.isBot),
     online: Boolean(u.isBot || (onlineIds && onlineIds.has(u.id)))
   };
+  if (includeAdminDetails) {
+    base.isAdmin = isAdmin;
+    if (isAdmin) {
+      base.ownedItems = [...ADMIN_GRANT_ITEMS];
+      base.unlockedEmblems = [...ADMIN_GRANT_EMBLEMS];
+      base.goldBoostPct = ADMIN_GOLD_BOOST_PCT;
+      base.vipFrame = true;
+      base.adminGold = ADMIN_GRANT_GOLD;
+    }
+  }
+  return base;
 }
 
 // SSE Live Clients & Rate Limiting
@@ -818,11 +870,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/health') {
       sendJson(res, 200, {
         ok: true,
+        version: APP_VERSION,
         service: 'guerra-de-clas-pi-backend',
         piApiConfigured: Boolean(PI_API_KEY),
         validationKeyConfigured: Boolean(PI_VALIDATION_KEY),
         auth0Configured: Boolean(AUTH0_DOMAIN),
-        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat']
+        adminConfigured: ADMIN_USERS_SET.size > 0,
+        features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'admin-grant']
       });
       return;
     }
@@ -877,6 +931,10 @@ const server = http.createServer(async (req, res) => {
       }
       const social = readSocial();
       const lower = username.toLowerCase();
+      if (ADMIN_USERS_SET.has(lower)) {
+        sendJson(res, 403, { error: 'Este nome de usuário é reservado.' });
+        return;
+      }
       const exists = Object.values(social.users).some((u) => u.usernameLower === lower);
       if (exists) {
         sendJson(res, 409, { error: 'Este nome de usuário já está em uso.' });
@@ -898,7 +956,7 @@ const server = http.createServer(async (req, res) => {
       social.users[id] = user;
       saveSocial(social);
       const token = signToken({ uid: id });
-      sendJson(res, 201, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      sendJson(res, 201, { ok: true, token, user: publicUser(user, getOnlineUserIds(), true) });
       return;
     }
 
@@ -913,7 +971,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const token = signToken({ uid: user.id });
-      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds(), true) });
       return;
     }
 
@@ -949,13 +1007,14 @@ const server = http.createServer(async (req, res) => {
           createdAt: new Date().toISOString()
         };
       } else {
+        user.piUid = me.data.uid;
         user.username = sanitizeUsername(me.data.username || user.username);
         user.usernameLower = user.username.toLowerCase();
       }
       social.users[piId] = user;
       saveSocial(social);
       const token = signToken({ uid: piId });
-      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds(), true) });
       return;
     }
 
@@ -984,10 +1043,18 @@ const server = http.createServer(async (req, res) => {
       else if (sub.startsWith('facebook|')) provider = 'facebook';
       else if (sub.startsWith('twitter|')) provider = 'x';
 
+      const verifiedEmail = typeof profile.email === 'string' && profile.email_verified !== false
+        ? profile.email.trim().toLowerCase()
+        : '';
+      const rawHandle = typeof (profile.nickname || profile.preferred_username) === 'string'
+        ? String(profile.nickname || profile.preferred_username).trim().replace(/^@+/, '').toLowerCase()
+        : '';
+      const rawFullName = typeof profile.name === 'string' ? profile.name.trim().toLowerCase() : '';
+
       const uid = `oa_${provider}_${crypto.createHash('sha1').update(sub).digest('hex').slice(0, 12)}`;
       const social = readSocial();
       let user = social.users[uid];
-      const rawName = profile.nickname || profile.preferred_username || profile.name || (profile.email ? String(profile.email).split('@')[0] : provider);
+      const rawName = profile.nickname || profile.preferred_username || profile.name || (verifiedEmail ? verifiedEmail.split('@')[0] : provider);
       if (!user) {
         const username = ensureUniqueUsername(social, rawName, uid);
         user = {
@@ -997,17 +1064,25 @@ const server = http.createServer(async (req, res) => {
           friendCode: makeFriendCode(uid),
           provider,
           oauthSub: sub,
+          oauthEmail: verifiedEmail || undefined,
+          oauthHandle: rawHandle || undefined,
+          oauthName: rawFullName || undefined,
           clanName: typeof body.clanName === 'string' && body.clanName.trim() ? body.clanName.trim().slice(0, 20) : 'Clã Escudo Azul',
           clanEmblem: typeof body.clanEmblem === 'string' && body.clanEmblem.trim() ? body.clanEmblem.trim().slice(0, 4) : '🛡️',
           crowns: Number(body.crowns || 0),
           isPi: false,
           createdAt: new Date().toISOString()
         };
+      } else {
+        user.oauthSub = sub;
+        if (verifiedEmail) user.oauthEmail = verifiedEmail;
+        if (rawHandle) user.oauthHandle = rawHandle;
+        if (rawFullName) user.oauthName = rawFullName;
       }
       social.users[uid] = user;
       saveSocial(social);
       const token = signToken({ uid });
-      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds(), true) });
       return;
     }
 
@@ -1053,14 +1128,14 @@ const server = http.createServer(async (req, res) => {
       social.users[uid] = user;
       saveSocial(social);
       const token = signToken({ uid });
-      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds()) });
+      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds(), true) });
       return;
     }
 
     if (req.method === 'GET' && pathname === '/api/auth/me') {
       const ctx = requireAuthUser(req, res);
       if (!ctx) return;
-      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds()) });
+      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds(), true) });
       return;
     }
 
@@ -1079,7 +1154,26 @@ const server = http.createServer(async (req, res) => {
       }
       ctx.social.users[ctx.user.id] = ctx.user;
       saveSocial(ctx.social);
-      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds()) });
+      sendJson(res, 200, { ok: true, user: publicUser(ctx.user, getOnlineUserIds(), true) });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/grant') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      if (!isUserAdmin(ctx.user)) {
+        sendJson(res, 403, { error: 'Acesso restrito ao administrador do jogo.' });
+        return;
+      }
+      ctx.user.adminGrantedAt = ctx.user.adminGrantedAt || new Date().toISOString();
+      ctx.social.users[ctx.user.id] = ctx.user;
+      saveSocial(ctx.social);
+      sendJson(res, 200, {
+        ok: true,
+        isAdmin: true,
+        grant: adminGrantsPayload(),
+        user: publicUser(ctx.user, getOnlineUserIds(), true)
+      });
       return;
     }
 
@@ -1117,7 +1211,7 @@ const server = http.createServer(async (req, res) => {
         .map((u) => publicUser(u, online));
 
       sendJson(res, 200, {
-        self: publicUser(ctx.user, online),
+        self: publicUser(ctx.user, online, true),
         friends,
         incomingRequests,
         outgoingRequests,
@@ -1494,9 +1588,18 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'uid ausente.' });
         return;
       }
-      if (PI_API_KEY) {
-        const authHeader = req.headers.authorization || '';
-        const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const authSession = getAuthSession(req);
+      const socialSnapshot = authSession ? readSocial() : null;
+      const sessionUser = socialSnapshot && authSession ? socialSnapshot.users[authSession.uid] : null;
+      const validSessionForUid = Boolean(
+        sessionUser &&
+        (sessionUser.id === uid || sessionUser.piUid === uid || (sessionUser.isPi && sessionUser.id === `pi_${uid}`))
+      );
+
+      let verifiedPiMe = null;
+      if (PI_API_KEY && !validSessionForUid) {
         if (!token) {
           sendJson(res, 401, { error: 'Authorization Bearer token obrigatório.' });
           return;
@@ -1509,10 +1612,50 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 403, { error: 'Token não pertence ao usuário informado.' });
           return;
         }
+        verifiedPiMe = me.data;
       }
+
       const store = readOrders();
       const orders = Object.values(store.orders).filter((o) => o.uid === uid && o.status === 'completed');
-      sendJson(res, 200, { orders });
+
+      const piHandle = verifiedPiMe && verifiedPiMe.username
+        ? String(verifiedPiMe.username).trim().replace(/^@+/, '').toLowerCase()
+        : '';
+      let verifiedPiAdmin = Boolean(verifiedPiMe && piHandle && ADMIN_USERS_SET.has(piHandle));
+      if (verifiedPiMe && !verifiedPiAdmin) {
+        const s = socialSnapshot || readSocial();
+        const linkedPiUser = Object.values(s.users).find(
+          (u) => u && u.isPi && (u.piUid === uid || u.id === `pi_${uid}`)
+        );
+        if (linkedPiUser && isUserAdmin(linkedPiUser)) {
+          verifiedPiAdmin = true;
+        }
+      }
+      const sessionAdminForUid = Boolean(validSessionForUid && isUserAdmin(sessionUser));
+
+      if (verifiedPiAdmin || sessionAdminForUid) {
+        for (const itemId of ADMIN_GRANT_ITEMS) {
+          if (!orders.some((o) => o.itemId === itemId)) {
+            const item = CATALOG[itemId];
+            orders.push({
+              paymentId: `admin-grant-${itemId}`,
+              txid: 'admin-vip',
+              uid,
+              itemId,
+              amountPi: item ? item.pricePi : 0,
+              status: 'completed',
+              sandbox: false,
+              adminGrant: true,
+              completedAt: new Date().toISOString()
+            });
+          }
+        }
+      }
+
+      sendJson(res, 200, {
+        orders,
+        isAdmin: Boolean(verifiedPiAdmin || sessionAdminForUid)
+      });
       return;
     }
 

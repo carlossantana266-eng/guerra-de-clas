@@ -4,9 +4,9 @@ Jogo de estratégia medieval em tempo real com **Loja integrada à Pi Network (`
 
 ## Arquivos entregues
 
-- **APK Android assinado (570 KB, Android 7.0+ / API 24–35)**: `dist/GuerraDeClas.apk`
+- **APK Android assinado (574 KB, Android 7.0+ / API 24–35)**: `dist/GuerraDeClas.apk`
 - **Site PWA completo (pronto para hospedagem + Pi Browser)**: `web/` (`index.html`, `styles.css`, `i18n.js`, `pi-config.js`, `pi-bridge.js`, `social.js`, `audio.js`, `game.js`, `manifest.webmanifest`, `sw.js`, `validation-key.txt`, `icons/`)
-- **Site em arquivo único portátil (526 KB)**: `dist/guerra-de-clas-site.html` (abre direto no navegador sem servidor)
+- **Site em arquivo único portátil (532 KB)**: `dist/guerra-de-clas-site.html` (abre direto no navegador sem servidor)
 - **Backend oficial Pi Network v2 + Social/Chat (Node.js 22, zero dependências)**: `server/server.js`, `server/package.json`, `server/.env.example`
 - **Guia completo de lançamento na Pi Network**: `PI_NETWORK_DEPLOY.md`
 

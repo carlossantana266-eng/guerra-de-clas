@@ -2939,6 +2939,7 @@ kbd {
       </footer>
     </div>
   </dialog>
+
   <script>
 // Guerra de Clãs — Sistema Multilíngue (Português, English, Español)
 (function (global) {
@@ -4874,6 +4875,57 @@ window.PI_CONFIG = {
       );
     }
 
+    async fetchSessionUser() {
+      if (!this._hasServerSession()) return this.getUser();
+      try {
+        const res = await fetch(this._apiUrl('/api/auth/me'), {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.session.token}`
+          }
+        });
+        if (!res.ok) return this.getUser();
+        const data = await res.json();
+        if (data && data.user && this.session) {
+          const prev = JSON.stringify(this.session.user || null);
+          const next = JSON.stringify(data.user);
+          if (prev !== next) {
+            this._saveSession(this.session.token, data.user, this.session.mode);
+          }
+          return data.user;
+        }
+      } catch (_) {}
+      return this.getUser();
+    }
+
+    async requestAdminGrant() {
+      if (!this._hasServerSession()) {
+        return { ok: false, error: 'Sessão de servidor não autenticada.' };
+      }
+      try {
+        const res = await fetch(this._apiUrl('/api/admin/grant'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.session.token}`
+          },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, status: res.status, error: data.error || `HTTP ${res.status}` };
+        }
+        if (data && data.user && this.session) {
+          this.session.user = data.user;
+          saveJson(SESSION_KEY, this.session);
+          this._emit('social_sync', this.session);
+        }
+        return data;
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : 'Erro de rede.' };
+      }
+    }
+
     async syncProfile(clanName, clanEmblem, crowns) {
       const user = this.getUser();
       if (!user) return;
@@ -5831,6 +5883,7 @@ window.PI_CONFIG = {
         const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
         this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns).then((oauthRes) => {
           if (oauthRes && oauthRes.ok) {
+            this._syncAdminPrivileges();
             this._renderHome();
             this._updateSocialBadges();
             this.social.connectStream(this.save.clanName);
@@ -5847,10 +5900,14 @@ window.PI_CONFIG = {
       }
 
       if (this.pi && typeof this.pi.probeBackend === 'function') {
-        this.pi.probeBackend().then(() => {
+        this.pi.probeBackend().then(async () => {
           if (this.social) {
             this.social.connectStream(this.save.clanName);
             this.social.refreshFriends();
+            if (typeof this.social.fetchSessionUser === 'function') {
+              await this.social.fetchSessionUser();
+            }
+            await this._syncAdminPrivileges();
           }
           this._renderHome();
           if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
@@ -5904,6 +5961,9 @@ window.PI_CONFIG = {
             if (u && u.clanName) this.save.clanName = u.clanName;
             if (u && u.clanEmblem) this.save.clanEmblem = u.clanEmblem;
             persistSave(this.save);
+            if (u && u.isAdmin) {
+              this._syncAdminPrivileges();
+            }
             this._renderHome();
             if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
           }
@@ -5919,6 +5979,7 @@ window.PI_CONFIG = {
       this._bindUI();
       this._applyTranslations();
       this._renderHome();
+      this._syncAdminPrivileges();
       this._updateSoundIcons();
       this._updateSocialBadges();
       installDialogLightDismiss();
@@ -6808,6 +6869,100 @@ window.PI_CONFIG = {
       }
     }
 
+    _applyAdminGrant(grant) {
+      if (!grant) return false;
+      let changed = false;
+      const targetGold = Math.max(0, Number(grant.gold || 99999));
+      if (Number(this.save.gold || 0) < targetGold) {
+        this.save.gold = targetGold;
+        changed = true;
+      }
+      if (!Array.isArray(this.save.unlockedEmblems)) {
+        this.save.unlockedEmblems = ['🛡️', '⚔️', '🔥', '👑'];
+      }
+      const emblems = Array.isArray(grant.unlockedEmblems) ? grant.unlockedEmblems : ['⚡', '💎'];
+      emblems.forEach((em) => {
+        if (em && !this.save.unlockedEmblems.includes(em)) {
+          this.save.unlockedEmblems.push(em);
+          changed = true;
+        }
+      });
+      const targetBoost = Math.max(0, Number(grant.goldBoostPct || 50));
+      if (Number(this.save.goldBoostPct || 0) < targetBoost) {
+        this.save.goldBoostPct = targetBoost;
+        changed = true;
+      }
+      if (grant.vipFrame !== false && !this.save.vipFrame) {
+        this.save.vipFrame = true;
+        changed = true;
+      }
+      if (!Array.isArray(this.save.ownedItems)) {
+        this.save.ownedItems = [];
+      }
+      const owned = Array.isArray(grant.ownedItems) ? grant.ownedItems : ['pacote_fundador', 'passe_cla'];
+      owned.forEach((itemId) => {
+        if (itemId && !this.save.ownedItems.includes(itemId)) {
+          this.save.ownedItems.push(itemId);
+          changed = true;
+        }
+      });
+      if (changed) {
+        persistSave(this.save);
+      }
+      this._renderHome();
+      if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
+      if (this.dlgClan && this.dlgClan.open && typeof this._renderClanDialog === 'function') {
+        this._renderClanDialog();
+      }
+      if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+      return changed;
+    }
+
+    async _syncAdminPrivileges() {
+      const user = this.social ? this.social.getUser() : null;
+      if (!user || !user.isAdmin) return false;
+      if (this._adminSyncPromise) return this._adminSyncPromise;
+
+      this._adminSyncPromise = (async () => {
+        try {
+          const fallbackGrant = {
+            gold: 99999,
+            vipFrame: true,
+            goldBoostPct: 50,
+            ownedItems: Array.isArray(user.ownedItems) && user.ownedItems.length
+              ? user.ownedItems
+              : ['pacote_fundador', 'passe_cla'],
+            unlockedEmblems: Array.isArray(user.unlockedEmblems) && user.unlockedEmblems.length
+              ? user.unlockedEmblems
+              : ['⚡', '💎']
+          };
+          if (this.social && typeof this.social.requestAdminGrant === 'function' && this.social._hasServerSession()) {
+            const res = await this.social.requestAdminGrant();
+            if (res && res.ok && res.grant) {
+              this._applyAdminGrant(res.grant);
+              return true;
+            }
+            if (res && (res.status === 401 || res.status === 403)) {
+              if (this.social.session && this.social.session.user) {
+                const updated = { ...this.social.session.user, isAdmin: false };
+                if (typeof this.social._saveSession === 'function') {
+                  this.social._saveSession(this.social.session.token, updated, this.social.session.mode);
+                }
+              }
+              return false;
+            }
+          }
+          this._applyAdminGrant(fallbackGrant);
+          return true;
+        } catch (_) {
+          return false;
+        } finally {
+          this._adminSyncPromise = null;
+        }
+      })();
+      return this._adminSyncPromise;
+    }
+
     _renderAuthDialog() {
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
@@ -6829,7 +6984,10 @@ window.PI_CONFIG = {
           server: 'authModeServer'
         };
         const modeKey = modeMap[mode] || 'authModeLocal';
-        document.getElementById('auth-profile-mode').textContent = this.t(modeKey);
+        const modeEl = document.getElementById('auth-profile-mode');
+        const modeText = this.t(modeKey);
+        modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
+        modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
       } else if (this._socialProvider && socialView) {
         profView.classList.add('hidden');

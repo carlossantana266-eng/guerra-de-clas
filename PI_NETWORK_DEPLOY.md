@@ -38,6 +38,7 @@ Você tem duas camadas prontas no repositório:
      - `PI_API_KEY=` *(chave obtida no Passo 2)*
      - `PI_VALIDATION_KEY=` *(chave de validação obtida no Passo 2)*
      - `AUTH0_DOMAIN=` *(opcional — domínio do tenant Auth0, ex. `seu-tenant.us.auth0.com`, para OAuth real com Google, Facebook e X)*
+     - `ADMIN_USERS=` *(opcional — lista separada por vírgula com seu `@username` da Pi Network ou e-mail/usuário Google/Auth0 para liberar conta Admin VIP com Ouro alto, moldura dourada, Pacote Fundador e Passe do Clã VIP sem cobrança)*
      - `CORS_ORIGIN=*` *(ou restrinja para seu domínio)*
 
 > Para habilitar login OAuth oficial com **Google**, **Facebook** e **X (Twitter)**, configure `auth0: { domain, clientId }` em `web/pi-config.js` e `AUTH0_DOMAIN` no servidor (cadastrando a URL do site em *Allowed Callback URLs* e *Allowed Web Origins* no painel do Auth0). Sem Auth0 configurado, os botões funcionam em modo rápido local/servidor no site e no APK.

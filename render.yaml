@@ -15,5 +15,7 @@ services:
         sync: false
       - key: AUTH0_DOMAIN
         sync: false
+      - key: ADMIN_USERS
+        sync: false
       - key: CORS_ORIGIN
         value: "*"

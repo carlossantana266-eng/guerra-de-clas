@@ -630,6 +630,57 @@
       );
     }
 
+    async fetchSessionUser() {
+      if (!this._hasServerSession()) return this.getUser();
+      try {
+        const res = await fetch(this._apiUrl('/api/auth/me'), {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.session.token}`
+          }
+        });
+        if (!res.ok) return this.getUser();
+        const data = await res.json();
+        if (data && data.user && this.session) {
+          const prev = JSON.stringify(this.session.user || null);
+          const next = JSON.stringify(data.user);
+          if (prev !== next) {
+            this._saveSession(this.session.token, data.user, this.session.mode);
+          }
+          return data.user;
+        }
+      } catch (_) {}
+      return this.getUser();
+    }
+
+    async requestAdminGrant() {
+      if (!this._hasServerSession()) {
+        return { ok: false, error: 'Sessão de servidor não autenticada.' };
+      }
+      try {
+        const res = await fetch(this._apiUrl('/api/admin/grant'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.session.token}`
+          },
+          body: '{}'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, status: res.status, error: data.error || `HTTP ${res.status}` };
+        }
+        if (data && data.user && this.session) {
+          this.session.user = data.user;
+          saveJson(SESSION_KEY, this.session);
+          this._emit('social_sync', this.session);
+        }
+        return data;
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : 'Erro de rede.' };
+      }
+    }
+
     async syncProfile(clanName, clanEmblem, crowns) {
       const user = this.getUser();
       if (!user) return;
