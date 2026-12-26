@@ -35,12 +35,25 @@ const ADMIN_GRANT_ITEMS = ['pacote_fundador', 'passe_cla'];
 const ADMIN_GRANT_EMBLEMS = ['⚡', '💎'];
 const ADMIN_GRANT_GOLD = 99999;
 const ADMIN_GOLD_BOOST_PCT = 50;
-const ADMIN_USERS_SET = new Set(
-  String(process.env.ADMIN_USERS || '')
-    .split(',')
-    .map((s) => s.trim().replace(/^@+/, '').toLowerCase())
-    .filter((s) => s.length >= 2)
-);
+function normalizeAdminToken(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase();
+}
+
+function parseAdminUsersSet(rawEnv) {
+  return new Set(
+    String(rawEnv || '')
+      .split(/[,;\r\n]+/)
+      .map(normalizeAdminToken)
+      .filter((s) => s.length >= 2)
+  );
+}
+
+const ADMIN_USERS_SET = parseAdminUsersSet(process.env.ADMIN_USERS);
 const WEB_DIR = path.resolve(__dirname, '../web');
 const DATA_DIR = path.resolve(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
@@ -50,6 +63,7 @@ const MODERATION_FILE = path.join(DATA_DIR, 'moderation.json');
 const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 const modStore = new ModerationStore(MODERATION_FILE);
 const fiatStore = new FiatOrderStore(FIAT_ORDERS_FILE);
+const sessionLinkCodes = new Map();
 
 function cleanMatchRoom(raw) {
   const clean = String(raw || 'arena_geral')
@@ -327,11 +341,13 @@ function ensureUniqueUsername(social, rawCandidate, excludeUserId) {
 }
 
 function isUserAdmin(u) {
-  if (!u || ADMIN_USERS_SET.size === 0) return false;
+  const adminSet = parseAdminUsersSet(process.env.ADMIN_USERS);
+  if (!u || adminSet.size === 0) return false;
   if (!u.isPi && !u.oauthSub) return false;
   const candidates = [
     u.usernameLower,
     u.username,
+    u.email,
     u.piUid,
     u.oauthEmail,
     u.oauthHandle,
@@ -340,8 +356,15 @@ function isUserAdmin(u) {
   ];
   return candidates.some((v) => {
     if (typeof v !== 'string') return false;
-    const norm = v.trim().replace(/^@+/, '').toLowerCase();
-    return norm.length >= 2 && ADMIN_USERS_SET.has(norm);
+    const norm = normalizeAdminToken(v);
+    if (norm.length < 2) return false;
+    if (adminSet.has(norm)) return true;
+    // Tambem compara prefixo local de e-mail se usuario digitou @handle ou vice-versa
+    if (norm.includes(' ')) {
+      const undersc = norm.replace(/\s+/g, '_');
+      if (adminSet.has(undersc)) return true;
+    }
+    return false;
   });
 }
 
@@ -370,7 +393,10 @@ function publicUser(u, onlineIds, includeAdminDetails = false) {
     online: Boolean(u.isBot || (onlineIds && onlineIds.has(u.id)))
   };
   if (includeAdminDetails) {
-    base.isAdmin = isAdmin;
+    base.isAdmin = Boolean(isAdmin);
+    if (u.email || u.oauthEmail) {
+      base.email = String(u.email || u.oauthEmail);
+    }
     const ent = u.fiatEntitlements && typeof u.fiatEntitlements === 'object' ? u.fiatEntitlements : null;
     if (ent) {
       base.fiatEntitlements = {
@@ -1180,7 +1206,7 @@ const server = http.createServer(async (req, res) => {
         piApiConfigured: Boolean(PI_API_KEY),
         validationKeyConfigured: Boolean(PI_VALIDATION_KEY),
         auth0Configured: Boolean(AUTH0_DOMAIN),
-        adminConfigured: ADMIN_USERS_SET.size > 0,
+        adminConfigured: parseAdminUsersSet(process.env.ADMIN_USERS).size > 0,
         pagbankConfigured: Boolean(pbCfg.token),
         pagbankEnv: pbCfg.env,
         features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat', 'match-chat', 'webrtc-voice', 'moderation', 'admin-grant', 'apk-pagbank']
@@ -1243,7 +1269,7 @@ const server = http.createServer(async (req, res) => {
       }
       const social = readSocial();
       const lower = username.toLowerCase();
-      if (ADMIN_USERS_SET.has(lower)) {
+      if (parseAdminUsersSet(process.env.ADMIN_USERS).has(normalizeAdminToken(lower))) {
         sendJson(res, 403, { error: 'Este nome de usuário é reservado.' });
         return;
       }
@@ -1355,18 +1381,23 @@ const server = http.createServer(async (req, res) => {
       else if (sub.startsWith('facebook|')) provider = 'facebook';
       else if (sub.startsWith('twitter|')) provider = 'x';
 
-      const verifiedEmail = typeof profile.email === 'string' && profile.email_verified !== false
-        ? profile.email.trim().toLowerCase()
+      const rawCandidateEmail = typeof profile.email === 'string'
+        ? profile.email
+        : (Array.isArray(profile.emails) && profile.emails[0]
+          ? (typeof profile.emails[0] === 'string' ? profile.emails[0] : profile.emails[0].value)
+          : '');
+      const verifiedEmail = typeof rawCandidateEmail === 'string' && rawCandidateEmail.trim() && profile.email_verified !== false
+        ? rawCandidateEmail.trim().toLowerCase()
         : '';
-      const rawHandle = typeof (profile.nickname || profile.preferred_username) === 'string'
-        ? String(profile.nickname || profile.preferred_username).trim().replace(/^@+/, '').toLowerCase()
+      const rawHandle = typeof (profile.nickname || profile.preferred_username || profile.username) === 'string'
+        ? String(profile.nickname || profile.preferred_username || profile.username).trim().replace(/^@+/, '').toLowerCase()
         : '';
       const rawFullName = typeof profile.name === 'string' ? profile.name.trim().toLowerCase() : '';
 
       const uid = `oa_${provider}_${crypto.createHash('sha1').update(sub).digest('hex').slice(0, 12)}`;
       const social = readSocial();
       let user = social.users[uid];
-      const rawName = profile.nickname || profile.preferred_username || profile.name || (verifiedEmail ? verifiedEmail.split('@')[0] : provider);
+      const rawName = profile.nickname || profile.preferred_username || profile.username || profile.name || (verifiedEmail ? verifiedEmail.split('@')[0] : provider);
       if (!user) {
         const username = ensureUniqueUsername(social, rawName, uid);
         user = {
@@ -1376,6 +1407,7 @@ const server = http.createServer(async (req, res) => {
           friendCode: makeFriendCode(uid),
           provider,
           oauthSub: sub,
+          email: verifiedEmail || undefined,
           oauthEmail: verifiedEmail || undefined,
           oauthHandle: rawHandle || undefined,
           oauthName: rawFullName || undefined,
@@ -1387,14 +1419,18 @@ const server = http.createServer(async (req, res) => {
         };
       } else {
         user.oauthSub = sub;
-        if (verifiedEmail) user.oauthEmail = verifiedEmail;
+        if (verifiedEmail) {
+          user.oauthEmail = verifiedEmail;
+          user.email = verifiedEmail;
+        }
         if (rawHandle) user.oauthHandle = rawHandle;
         if (rawFullName) user.oauthName = rawFullName;
       }
       social.users[uid] = user;
       saveSocial(social);
       const token = signToken({ uid });
-      sendJson(res, 200, { ok: true, token, user: publicUser(user, getOnlineUserIds(), true) });
+      const pub = publicUser(user, getOnlineUserIds(), true);
+      sendJson(res, 200, { ok: true, token, isAdmin: pub.isAdmin, user: pub });
       return;
     }
 
@@ -1447,10 +1483,64 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/auth/me') {
       const ctx = requireAuthUser(req, res);
       if (!ctx) return;
+      const pubUser = publicUser(ctx.user, getOnlineUserIds(), true);
       sendJson(res, 200, {
         ok: true,
-        user: publicUser(ctx.user, getOnlineUserIds(), true),
+        isAdmin: Boolean(pubUser.isAdmin),
+        adminGrant: pubUser.isAdmin ? adminGrantsPayload() : null,
+        user: pubUser,
         moderation: modStore.getSubjectStatus({ userId: ctx.user.id, username: ctx.user.username })
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/link-code') {
+      const ctx = requireAuthUser(req, res);
+      if (!ctx) return;
+      const now = Date.now();
+      for (const [k, v] of sessionLinkCodes.entries()) {
+        if (!v || v.expiresAt <= now) sessionLinkCodes.delete(k);
+      }
+      if (sessionLinkCodes.size > 300) sessionLinkCodes.clear();
+      const code = `GDC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      sessionLinkCodes.set(code, {
+        uid: ctx.user.id,
+        provider: ctx.user.provider || (ctx.user.isPi ? 'pi' : 'server'),
+        expiresAt: now + 10 * 60 * 1000
+      });
+      sendJson(res, 200, {
+        ok: true,
+        code,
+        expiresInSec: 600
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/link-code/exchange') {
+      const body = await readJsonBody(req);
+      const rawCode = String(body.code || '').trim().toUpperCase().replace(/\s+/g, '');
+      const cleanCode = rawCode.startsWith('GDC-') ? rawCode : `GDC-${rawCode.replace(/^GDC/, '')}`;
+      const entry = sessionLinkCodes.get(cleanCode);
+      if (!entry || entry.expiresAt <= Date.now()) {
+        sessionLinkCodes.delete(cleanCode);
+        sendJson(res, 401, { error: 'Código de sessão inválido ou expirado.' });
+        return;
+      }
+      sessionLinkCodes.delete(cleanCode);
+      const social = readSocial();
+      const user = social.users[entry.uid];
+      if (!user) {
+        sendJson(res, 404, { error: 'Conta não encontrada para este código.' });
+        return;
+      }
+      const token = signToken({ uid: user.id });
+      const pub = publicUser(user, getOnlineUserIds(), true);
+      sendJson(res, 200, {
+        ok: true,
+        token,
+        isAdmin: Boolean(pub.isAdmin),
+        provider: entry.provider || pub.provider || 'server',
+        user: pub
       });
       return;
     }
@@ -2129,9 +2219,10 @@ const server = http.createServer(async (req, res) => {
       const orders = Object.values(store.orders).filter((o) => o.uid === uid && o.status === 'completed');
 
       const piHandle = verifiedPiMe && verifiedPiMe.username
-        ? String(verifiedPiMe.username).trim().replace(/^@+/, '').toLowerCase()
+        ? normalizeAdminToken(verifiedPiMe.username)
         : '';
-      let verifiedPiAdmin = Boolean(verifiedPiMe && piHandle && ADMIN_USERS_SET.has(piHandle));
+      const adminSet = parseAdminUsersSet(process.env.ADMIN_USERS);
+      let verifiedPiAdmin = Boolean(verifiedPiMe && piHandle && adminSet.has(piHandle));
       if (verifiedPiMe && !verifiedPiAdmin) {
         const s = socialSnapshot || readSocial();
         const linkedPiUser = Object.values(s.users).find(

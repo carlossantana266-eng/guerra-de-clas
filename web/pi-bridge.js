@@ -177,13 +177,25 @@
       }
     }
 
+    isApkContainer() {
+      try {
+        if (global.GuerraAndroidBridge && typeof global.GuerraAndroidBridge.isOfficialApk === 'function' && global.GuerraAndroidBridge.isOfficialApk()) {
+          return true;
+        }
+        return /GuerraDeClasAPK/i.test((global.navigator && global.navigator.userAgent) || '');
+      } catch {
+        return false;
+      }
+    }
+
     probeBackend() {
       if (this.backendChecked) return Promise.resolve(this.backendReachable);
       if (this._probePromise) return this._probePromise;
       this._probePromise = (async () => {
         const host = (global.location && global.location.hostname) || '';
         const isHttp = global.location.protocol === 'http:' || global.location.protocol === 'https:';
-        if (!isHttp) {
+        const isApk = this.isApkContainer();
+        if (!isHttp && !isApk) {
           this.backendChecked = true;
           this.backendReachable = false;
           return false;
@@ -240,7 +252,8 @@
 
     hasBackend() {
       const isHttp = Boolean(global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:'));
-      if (!isHttp) return false;
+      const isApk = this.isApkContainer();
+      if (!isHttp && !isApk) return false;
       if (this.backendUrl) return true;
       if (!this.backendChecked) {
         const host = (global.location && global.location.hostname) || '';

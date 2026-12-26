@@ -460,41 +460,42 @@
       this._socialProvider = null;
       this._friendlyOpponent = null;
 
-      if (this.social && typeof this.social.handleOAuthCallback === 'function') {
-        const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
-        this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns).then((oauthRes) => {
-          if (oauthRes && oauthRes.ok) {
-            this._syncAdminPrivileges();
-            this._renderHome();
-            this._updateSocialBadges();
-            this.social.connectStream(this.save.clanName);
-            this.social.refreshFriends();
-            if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+      const bootstrapPromise = (async () => {
+        if (this.social && typeof this.social.handleOAuthCallback === 'function') {
+          try {
+            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+            const oauthRes = await this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns);
+            if (oauthRes && oauthRes.ok) {
+              await this._syncAdminPrivileges();
+              this._renderHome();
+              this._updateSocialBadges();
+            }
+          } catch (err) {
+            if (this.dlgAuth) {
+              this._renderAuthDialog();
+              if (!this.dlgAuth.open) this.dlgAuth.showModal();
+              this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+            }
           }
-        }).catch((err) => {
-          if (this.dlgAuth) {
-            this._renderAuthDialog();
-            if (!this.dlgAuth.open) this.dlgAuth.showModal();
-            this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
-          }
-        });
-      }
+        }
 
-      if (this.pi && typeof this.pi.probeBackend === 'function') {
-        this.pi.probeBackend().then(async () => {
+        if (this.pi && typeof this.pi.probeBackend === 'function') {
+          await this.pi.probeBackend();
           if (this.social) {
-            this.social.connectStream(this.save.clanName);
-            this.social.refreshFriends();
             if (typeof this.social.fetchSessionUser === 'function') {
               await this.social.fetchSessionUser();
             }
+            this.social.connectStream(this.save.clanName);
+            this.social.refreshFriends();
             await this._syncAdminPrivileges();
           }
           this._renderHome();
+          if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
           if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
           if (this.dlgChat && this.dlgChat.open) this._renderChatDialog();
-        });
-      }
+        }
+      })();
+      this._bootstrapPromise = bootstrapPromise;
 
       // Runtime state
       this.mode = 'home'; // home | battle | paused | ended
@@ -540,16 +541,24 @@
         }
         this.social.onChange((evType, payload) => {
           this._updateSocialBadges();
-          if (evType === 'auth') {
+          if (evType === 'auth' || evType === 'social_sync') {
             const u = this.social.getUser();
             if (u && u.clanName) this.save.clanName = u.clanName;
             if (u && u.clanEmblem) this.save.clanEmblem = u.clanEmblem;
             persistSave(this.save);
             if (u && u.isAdmin) {
+              this._applyAdminGrant({
+                gold: Math.max(99999, Number(u.adminGold || 99999)),
+                vipFrame: true,
+                goldBoostPct: 50,
+                ownedItems: Array.isArray(u.ownedItems) && u.ownedItems.length ? u.ownedItems : ['pacote_fundador', 'passe_cla'],
+                unlockedEmblems: Array.isArray(u.unlockedEmblems) && u.unlockedEmblems.length ? u.unlockedEmblems : ['⚡', '💎']
+              });
               this._syncAdminPrivileges();
             }
             this._renderHome();
             if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+            if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
             this._updateChatModerationUI();
             this._updateArenaVoiceUI();
           }
@@ -989,9 +998,24 @@
         });
       }
 
-      // Admin Moderation Console Controls
+      // Admin Grant, Home Moderation & Session Link Code Controls
+      const btnHomeGrant = document.getElementById('btn-admin-grant');
+      const btnAuthGrant = document.getElementById('btn-auth-admin-grant');
+      const btnHomeMod = document.getElementById('btn-home-open-mod');
       const btnAuthMod = document.getElementById('btn-auth-open-mod');
       const btnChatMod = document.getElementById('btn-chat-open-mod');
+      const btnAuthLinkCode = document.getElementById('btn-auth-link-code');
+      const formCodeLogin = document.getElementById('form-code-login');
+
+      if (btnHomeGrant) {
+        btnHomeGrant.addEventListener('click', () => this._triggerAdminGrant(false));
+      }
+      if (btnAuthGrant) {
+        btnAuthGrant.addEventListener('click', () => this._triggerAdminGrant(true));
+      }
+      if (btnHomeMod) {
+        btnHomeMod.addEventListener('click', () => this._openModerationConsole());
+      }
       if (btnAuthMod) {
         btnAuthMod.addEventListener('click', () => {
           if (this.dlgAuth && this.dlgAuth.open) this.dlgAuth.close();
@@ -1002,6 +1026,52 @@
         btnChatMod.addEventListener('click', () => {
           if (this.dlgChat && this.dlgChat.open) this.dlgChat.close();
           this._openModerationConsole();
+        });
+      }
+      if (btnAuthLinkCode) {
+        btnAuthLinkCode.addEventListener('click', async () => {
+          if (!this.social || typeof this.social.createLinkCode !== 'function') return;
+          btnAuthLinkCode.disabled = true;
+          try {
+            const res = await this.social.createLinkCode();
+            const code = (res && res.code) || '';
+            if (code && navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(code).catch(() => {});
+            }
+            const formatted = this.t('authLinkCodeMsg', { code });
+            this._showAuthFeedback(formatted.includes(code) ? formatted : `${formatted} (${code})`, 'ok');
+          } catch (err) {
+            this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          } finally {
+            btnAuthLinkCode.disabled = false;
+          }
+        });
+      }
+      if (formCodeLogin) {
+        formCodeLogin.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!this.social || typeof this.social.exchangeLinkCode !== 'function') return;
+          const inp = document.getElementById('code-login-input');
+          const subBtn = document.getElementById('btn-code-login-submit');
+          const code = inp ? inp.value.trim() : '';
+          if (!code) return;
+          if (subBtn) subBtn.disabled = true;
+          try {
+            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+            const res = await this.social.exchangeLinkCode(code, this.save.clanName, this.save.clanEmblem, totalCrowns);
+            if (inp) inp.value = '';
+            this.sound.playUpgrade();
+            await this._syncAdminPrivileges();
+            this._renderHome();
+            if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+            const uname = (res && res.user && res.user.username) || '';
+            const okMsg = this.t('authCodeLoginOk', { user: uname });
+            this._showAuthFeedback(okMsg.includes(uname) ? okMsg : `${okMsg} @${uname}`, 'ok');
+          } catch (err) {
+            this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          } finally {
+            if (subBtn) subBtn.disabled = false;
+          }
         });
       }
       const btnModRefresh = document.getElementById('btn-mod-refresh');
@@ -1289,7 +1359,13 @@
       setText('lbl-arena-chat-title', 'arenaChatTitle');
       setText('btn-arena-chat-send', 'chatSendBtn');
 
+      setText('lbl-admin-grant-btn', 'adminGrantBtn');
+      setText('lbl-home-mod-btn', 'modAdminBtn');
+      setText('btn-auth-admin-grant', 'adminAuthGrantBtn');
       setText('btn-auth-open-mod', 'modAdminBtn');
+      setText('btn-auth-link-code', 'authLinkCodeBtn');
+      setText('lbl-code-login', 'authCodeLoginLabel');
+      setText('btn-code-login-submit', 'authCodeLoginBtn');
       setText('dialog-report-title', 'reportTitle');
       setText('report-intro', 'reportIntro');
       setText('lbl-report-target', 'reportTargetLabel');
@@ -1325,6 +1401,7 @@
       const signUser = document.getElementById('signup-username');
       const signPass = document.getElementById('signup-password');
       const socialNick = document.getElementById('social-nick-input');
+      const codeLoginInp = document.getElementById('code-login-input');
       const chatInp = document.getElementById('chat-input');
       const arenaChatInp = document.getElementById('arena-chat-input');
       const friendSearch = document.getElementById('friends-search-input');
@@ -1336,6 +1413,7 @@
       if (loginPass) loginPass.placeholder = this.t('authPasswordPlaceholder');
       if (signPass) signPass.placeholder = this.t('authPasswordPlaceholder');
       if (socialNick) socialNick.placeholder = this.t('authSocialNickPlaceholder');
+      if (codeLoginInp) codeLoginInp.placeholder = this.t('authCodeLoginPlaceholder');
       if (chatInp) chatInp.placeholder = this.t('chatPlaceholder');
       if (arenaChatInp) arenaChatInp.placeholder = this.t('chatPlaceholderMatch');
       if (friendSearch) friendSearch.placeholder = this.t('friendsSearchPlaceholder');
@@ -1393,6 +1471,41 @@
       const piUser = piUserRaw && !((exclusive || (this.pi && !this.pi.allowDemoFallback)) && piUserRaw.demo) ? piUserRaw : null;
       const piLoggedIn = Boolean((socialUser && socialUser.isPi && !socialUser.demo) || (piUser && piUser.username && !piUser.demo));
 
+      if (socialUser && socialUser.isAdmin && !this._adminHomeSeeded) {
+        this._adminHomeSeeded = true;
+        let seededChanged = false;
+        const targetGold = Math.max(99999, Number(socialUser.adminGold || 99999));
+        if (Number(this.save.gold || 0) < targetGold) {
+          this.save.gold = targetGold;
+          seededChanged = true;
+        }
+        if (!this.save.vipFrame) {
+          this.save.vipFrame = true;
+          seededChanged = true;
+        }
+        if (Number(this.save.goldBoostPct || 0) < 50) {
+          this.save.goldBoostPct = 50;
+          seededChanged = true;
+        }
+        if (!Array.isArray(this.save.unlockedEmblems)) this.save.unlockedEmblems = ['🛡️', '⚔️', '🔥', '👑'];
+        const adminEmblems = Array.isArray(socialUser.unlockedEmblems) && socialUser.unlockedEmblems.length ? socialUser.unlockedEmblems : ['⚡', '💎'];
+        adminEmblems.forEach((em) => {
+          if (em && !this.save.unlockedEmblems.includes(em)) {
+            this.save.unlockedEmblems.push(em);
+            seededChanged = true;
+          }
+        });
+        if (!Array.isArray(this.save.ownedItems)) this.save.ownedItems = [];
+        const adminItems = Array.isArray(socialUser.ownedItems) && socialUser.ownedItems.length ? socialUser.ownedItems : ['pacote_fundador', 'passe_cla'];
+        adminItems.forEach((itemId) => {
+          if (itemId && !this.save.ownedItems.includes(itemId)) {
+            this.save.ownedItems.push(itemId);
+            seededChanged = true;
+          }
+        });
+        if (seededChanged) persistSave(this.save);
+      }
+
       if (clanSub) {
         clanSub.textContent = socialUser ? `@${socialUser.username}` : this.t('tapToEdit');
       }
@@ -1409,6 +1522,10 @@
       }
       if (homeAccRow) {
         homeAccRow.classList.toggle('is-pi-exclusive', exclusive && !piLoggedIn);
+      }
+      const homeAdminRow = document.getElementById('home-admin-row');
+      if (homeAdminRow) {
+        homeAdminRow.classList.toggle('hidden', !(socialUser && socialUser.isAdmin));
       }
 
       const authBtnLbl = document.getElementById('auth-btn-label');
@@ -1586,6 +1703,8 @@
       document.getElementById('panel-pi').hidden = !exclusive && active !== 'pi';
       const socialSec = document.getElementById('auth-social-section');
       if (socialSec) socialSec.classList.toggle('hidden', exclusive || active === 'pi');
+      const codeLoginForm = document.getElementById('form-code-login');
+      if (codeLoginForm) codeLoginForm.classList.toggle('hidden', exclusive || active === 'pi');
       this._clearAuthFeedback();
     }
 
@@ -1754,13 +1873,16 @@
 
     async _syncAdminPrivileges() {
       const user = this.social ? this.social.getUser() : null;
-      if (!user || !user.isAdmin) return false;
+      if (!user || !user.isAdmin) {
+        this._adminHomeSeeded = false;
+        return false;
+      }
       if (this._adminSyncPromise) return this._adminSyncPromise;
 
       this._adminSyncPromise = (async () => {
         try {
           const fallbackGrant = {
-            gold: 99999,
+            gold: Math.max(99999, Number(user.adminGold || 99999)),
             vipFrame: true,
             goldBoostPct: 50,
             ownedItems: Array.isArray(user.ownedItems) && user.ownedItems.length
@@ -1783,6 +1905,9 @@
                   this.social._saveSession(this.social.session.token, updated, this.social.session.mode);
                 }
               }
+              this._adminHomeSeeded = false;
+              this._renderHome();
+              if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
               return false;
             }
           }
@@ -1797,12 +1922,69 @@
       return this._adminSyncPromise;
     }
 
+    async _triggerAdminGrant(fromAuth = false) {
+      let user = this.social ? this.social.getUser() : null;
+      if ((!user || !user.isAdmin) && this.social && typeof this.social.fetchSessionUser === 'function') {
+        await this.social.fetchSessionUser();
+        user = this.social.getUser();
+      }
+      if (!user || !user.isAdmin) return false;
+
+      let grant = {
+        gold: Math.max(99999, Number(user.adminGold || 99999)),
+        vipFrame: true,
+        goldBoostPct: 50,
+        ownedItems: Array.isArray(user.ownedItems) && user.ownedItems.length ? user.ownedItems : ['pacote_fundador', 'passe_cla'],
+        unlockedEmblems: Array.isArray(user.unlockedEmblems) && user.unlockedEmblems.length ? user.unlockedEmblems : ['⚡', '💎']
+      };
+      if (this.social && typeof this.social.requestAdminGrant === 'function' && this.social._hasServerSession()) {
+        try {
+          const res = await this.social.requestAdminGrant();
+          if (res && res.ok && res.grant) {
+            grant = res.grant;
+          }
+        } catch (_) {
+          // Use fallback grant if server request temporarily failed for verified admin session
+        }
+      }
+
+      const prevGold = Number(this.save.gold || 0);
+      const changed = this._applyAdminGrant(grant);
+      if (!changed && prevGold >= 99999) {
+        this.save.gold = prevGold + 10000;
+        persistSave(this.save);
+        this._renderHome();
+      }
+      this.sound.playUpgrade();
+
+      const msg = this.t('adminGrantDone', { gold: this.save.gold });
+      if (fromAuth || (this.dlgAuth && this.dlgAuth.open)) {
+        this._renderAuthDialog();
+        this._showAuthFeedback(msg, 'ok');
+      } else {
+        const lbl = document.getElementById('lbl-admin-grant-btn');
+        if (lbl) {
+          lbl.textContent = `✅ ${this.save.gold}`;
+          clearTimeout(this._adminBtnResetTimer);
+          this._adminBtnResetTimer = setTimeout(() => {
+            const el = document.getElementById('lbl-admin-grant-btn');
+            if (el) el.textContent = this.t('adminGrantBtn');
+          }, 2200);
+        }
+      }
+      return true;
+    }
+
     _renderAuthDialog() {
       const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
       const guestView = document.getElementById('auth-guest-view');
       const socialView = document.getElementById('auth-social-connect-view');
+
+      if (!user || !user.isAdmin) {
+        this._adminHomeSeeded = false;
+      }
 
       if (user) {
         profView.classList.remove('hidden');
@@ -1823,8 +2005,15 @@
         const modeText = this.t(modeKey);
         modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
         modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
+        const grantBtn = document.getElementById('btn-auth-admin-grant');
+        if (grantBtn) grantBtn.classList.toggle('hidden', !user.isAdmin);
         const modBtn = document.getElementById('btn-auth-open-mod');
         if (modBtn) modBtn.classList.toggle('hidden', !user.isAdmin);
+        const linkCodeBtn = document.getElementById('btn-auth-link-code');
+        if (linkCodeBtn) {
+          const canLink = Boolean(this.social && typeof this.social._hasServerSession === 'function' && this.social._hasServerSession());
+          linkCodeBtn.classList.toggle('hidden', !canLink);
+        }
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
       } else if (!exclusive && this._socialProvider && socialView) {
         profView.classList.add('hidden');

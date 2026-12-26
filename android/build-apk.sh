@@ -26,7 +26,7 @@ cp "$WEB_DIR/icons/favicon-64.png" "$WEB_DIR/icons/icon-192.png" "$WEB_DIR/icons
 cp "$WEB_DIR/sprites/"*.png "$SRC_DIR/assets/sprites/"
 # Remove service worker registration & external CDN Pi SDK inside APK offline assets and inject APK-only PagBank addon
 python3 - "$SRC_DIR/assets/index.html" <<'PY'
-import sys, pathlib
+import sys, pathlib, re
 p = pathlib.Path(sys.argv[1])
 txt = p.read_text(encoding="utf-8")
 start = txt.find("<script>\n    if ('serviceWorker'")
@@ -35,7 +35,8 @@ if start != -1:
     txt = txt[:start] + txt[end:]
 txt = txt.replace('  <link rel="manifest" href="./manifest.webmanifest" />\n', '')
 txt = txt.replace('  <script src="https://sdk.minepi.com/pi-sdk.js"></script>\n', '')
-txt = txt.replace('  <script src="./game.js?v=15"></script>', '  <script src="./game.js?v=15"></script>\n  <script src="./apk-fiat.js"></script>')
+txt, n = re.subn(r'([ \t]*<script\s+src="\./game\.js[^"]*"></script>)', r'\1\n  <script src="./apk-fiat.js"></script>', txt, count=1)
+assert n == 1 and './apk-fiat.js"' in txt, "Failed to inject apk-fiat.js into APK index.html"
 p.write_text(txt, encoding="utf-8")
 PY
 
