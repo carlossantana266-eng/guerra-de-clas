@@ -15,10 +15,19 @@
     passe_cla: { priceLabel: 'R$ 49,90', amountCents: 4990 }
   };
 
+  const RENDER_BACKEND_URL = 'https://guerra-de-clas.onrender.com';
+
   function isOfficialApkEnvironment() {
     try {
       const proto = String((global.location && global.location.protocol) || '').toLowerCase();
-      if (proto !== 'file:') return false;
+      const host = String((global.location && global.location.hostname) || '').toLowerCase();
+      const isLocalContainer = (
+        proto === 'file:' ||
+        proto === 'capacitor:' ||
+        proto === 'ionic:' ||
+        ((proto === 'https:' || proto === 'http:') && host === 'localhost')
+      );
+      if (!isLocalContainer) return false;
 
       const ua = String((global.navigator && global.navigator.userAgent) || '');
       if (/pibrowser|minepi|pi[\s_-]*browser|pi[\s_-]*sdk/i.test(ua)) return false;
@@ -281,11 +290,21 @@
     }
 
     _apiUrl(path) {
-      if (this.game && this.game.pi && typeof this.game.pi._apiUrl === 'function') {
-        return this.game.pi._apiUrl(path);
+      let base = '';
+      if (this.game && this.game.pi && typeof this.game.pi.backendUrl === 'string') {
+        base = this.game.pi.backendUrl.trim().replace(/\/+$/, '');
+      } else if (global.PI_CONFIG && typeof global.PI_CONFIG.backendUrl === 'string') {
+        base = global.PI_CONFIG.backendUrl.trim().replace(/\/+$/, '');
       }
-      const base = (global.PI_CONFIG && global.PI_CONFIG.backendUrl ? String(global.PI_CONFIG.backendUrl) : '').replace(/\/+$/, '');
-      return `${base}${path}`;
+      if (!/^https:\/\//i.test(base)) {
+        // Permite http://localhost ou http://127.0.0.1 apenas quando passado via ?backend= em testes
+        const isLocalTestOverride = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(base);
+        if (!isLocalTestOverride) {
+          base = RENDER_BACKEND_URL;
+        }
+      }
+      const cleanPath = String(path || '').startsWith('/') ? path : `/${path}`;
+      return `${base}${cleanPath}`;
     }
 
     _headers(includeJson = true) {
@@ -305,14 +324,24 @@
         throw new Error('Pagamento em Real disponível apenas no APK Android.');
       }
       const isGet = !options.method || options.method.toUpperCase() === 'GET';
-      return fetch(this._apiUrl(path), {
-        ...options,
-        referrerPolicy: 'no-referrer',
-        headers: {
-          ...this._headers(!isGet),
-          ...(options.headers || {})
-        }
-      });
+      const url = this._apiUrl(path);
+      try {
+        return await fetch(url, {
+          ...options,
+          mode: 'cors',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          headers: {
+            ...this._headers(!isGet),
+            ...(options.headers || {})
+          }
+        });
+      } catch (err) {
+        const rawMsg = err && err.message ? err.message : String(err || '');
+        throw new Error(
+          `Não foi possível conectar ao servidor (${url.replace(/^https?:\/\//, '').split('/')[0]}). Verifique sua internet ou tente novamente. [${rawMsg}]`
+        );
+      }
     }
 
     async _loadCatalogAndSync() {

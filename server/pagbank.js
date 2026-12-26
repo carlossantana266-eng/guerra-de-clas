@@ -135,7 +135,23 @@ function validateApkRequest(req, body = null) {
 
   const lowerOrigin = origin.toLowerCase();
   const lowerReferer = referer.toLowerCase();
-  if (lowerOrigin && lowerOrigin !== 'null' && !lowerOrigin.startsWith('file://')) {
+  const isApkWebViewOrigin = (val) => (
+    !val ||
+    val === 'null' ||
+    val.startsWith('file://') ||
+    val === 'capacitor://localhost' ||
+    val === 'ionic://localhost' ||
+    /^https?:\/\/localhost(:\d+)?$/i.test(val)
+  );
+  const isApkWebViewReferer = (val) => (
+    !val ||
+    val.startsWith('file://') ||
+    val.startsWith('capacitor://localhost') ||
+    val.startsWith('ionic://localhost') ||
+    /^https?:\/\/localhost(:\d+)?(\/|$)/i.test(val)
+  );
+
+  if (!isApkWebViewOrigin(lowerOrigin)) {
     return {
       ok: false,
       status: 403,
@@ -144,7 +160,7 @@ function validateApkRequest(req, body = null) {
     };
   }
 
-  if (lowerReferer && !lowerReferer.startsWith('file://')) {
+  if (!isApkWebViewReferer(lowerReferer)) {
     return {
       ok: false,
       status: 403,
@@ -162,7 +178,7 @@ function validateApkRequest(req, body = null) {
     };
   }
 
-  if (!/GuerraDeClasAPK/i.test(ua) && gdcRuntime !== 'file-apk') {
+  if (!/GuerraDeClasAPK/i.test(ua) && (gdcRuntime !== 'file-apk' || !(!lowerOrigin || lowerOrigin === 'null' || lowerOrigin.startsWith('file://')))) {
     return {
       ok: false,
       status: 403,

@@ -477,12 +477,57 @@ setInterval(() => {
   }
 }, 20000).unref();
 
+function isApkCorsOrigin(origin) {
+  const lower = String(origin || '').trim().toLowerCase();
+  return (
+    lower === 'null' ||
+    lower.startsWith('file://') ||
+    lower === 'capacitor://localhost' ||
+    lower === 'ionic://localhost' ||
+    /^https?:\/\/localhost(:\d+)?$/i.test(lower)
+  );
+}
+
+function resolveCorsOrigin(req) {
+  const configured = String(CORS_ORIGIN || '*').trim();
+  const reqOrigin = String((req && req.headers && req.headers.origin) || '').trim();
+  if (!configured || configured === '*') {
+    return '*';
+  }
+  if (!reqOrigin) {
+    return '*';
+  }
+  const lowerReq = reqOrigin.toLowerCase();
+  if (lowerReq === 'null' || lowerReq.startsWith('file://')) {
+    return '*';
+  }
+  if (isApkCorsOrigin(reqOrigin)) {
+    return reqOrigin;
+  }
+  const allowList = configured
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
+    .filter(Boolean);
+  allowList.push('https://guerra-de-clas.onrender.com');
+  const host = String((req && req.headers && req.headers.host) || '').trim().toLowerCase();
+  if (host) {
+    allowList.push(`https://${host}`, `http://${host}`);
+  }
+  if (allowList.includes(lowerReq.replace(/\/+$/, ''))) {
+    return reqOrigin;
+  }
+  return configured.split(',')[0].trim();
+}
+
 function sendJson(res, status, data) {
+  const allowOrigin = res._corsAllowOrigin || CORS_ORIGIN;
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': CORS_ORIGIN,
-    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-GDC-Client,X-GDC-Platform,X-GDC-Runtime',
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,Accept,Origin,X-Requested-With,X-GDC-Client,X-GDC-Platform,X-GDC-Runtime',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
     'Cache-Control': 'no-store'
   });
   res.end(JSON.stringify(data));
@@ -1111,12 +1156,15 @@ function serveStatic(reqPath, res, forceDownload) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
+  res._corsAllowOrigin = resolveCorsOrigin(req);
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': CORS_ORIGIN,
-      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-GDC-Client,X-GDC-Platform,X-GDC-Runtime'
+      'Access-Control-Allow-Origin': res._corsAllowOrigin,
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type,Authorization,Accept,Origin,X-Requested-With,X-GDC-Client,X-GDC-Platform,X-GDC-Runtime',
+      'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin, Access-Control-Request-Headers, Access-Control-Request-Method'
     });
     res.end();
     return;
@@ -1596,7 +1644,8 @@ const server = http.createServer(async (req, res) => {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
-        'Access-Control-Allow-Origin': CORS_ORIGIN,
+        'Access-Control-Allow-Origin': res._corsAllowOrigin || CORS_ORIGIN,
+        'Vary': 'Origin',
         'X-Accel-Buffering': 'no'
       });
 

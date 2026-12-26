@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setBlockNetworkLoads(false);
         settings.setTextZoom(100);
         String defaultUa = settings.getUserAgentString();
         if (defaultUa == null || !defaultUa.contains("GuerraDeClasAPK")) {
