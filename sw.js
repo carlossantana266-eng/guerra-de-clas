@@ -1,14 +1,14 @@
-const CACHE_NAME = 'guerra-de-clas-v14';
+const CACHE_NAME = 'guerra-de-clas-v15';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=14',
-  './i18n.js?v=14',
-  './pi-config.js?v=14',
-  './pi-bridge.js?v=14',
-  './social.js?v=14',
-  './audio.js?v=14',
-  './game.js?v=14',
+  './styles.css?v=15',
+  './i18n.js?v=15',
+  './pi-config.js?v=15',
+  './pi-bridge.js?v=15',
+  './social.js?v=15',
+  './audio.js?v=15',
+  './game.js?v=15',
   './manifest.webmanifest',
   './icons/favicon-64.png',
   './icons/icon-192.png',

@@ -538,7 +538,7 @@
         if (this.social.voice) {
           this.social.voice.onChange(() => this._updateArenaVoiceUI());
         }
-        this.social.onChange((evType) => {
+        this.social.onChange((evType, payload) => {
           this._updateSocialBadges();
           if (evType === 'auth') {
             const u = this.social.getUser();
@@ -573,6 +573,9 @@
           if (evType === 'friends' && this.dlgFriends && this.dlgFriends.open) {
             this._renderFriendsDialog();
           }
+          if (window.GdcNativeAddons && typeof window.GdcNativeAddons.onSocialEvent === 'function') {
+            window.GdcNativeAddons.onSocialEvent(this, evType, payload);
+          }
         });
       }
 
@@ -583,6 +586,9 @@
       this._updateSoundIcons();
       this._updateSocialBadges();
       installDialogLightDismiss();
+      if (window.GdcNativeAddons && typeof window.GdcNativeAddons.init === 'function') {
+        window.GdcNativeAddons.init(this);
+      }
       window.addEventListener('resize', () => this._resizeCanvas());
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && this.mode === 'battle') {
@@ -2726,8 +2732,14 @@
         if (goldBtn) {
           goldBtn.addEventListener('click', () => this._buyWithGold(item));
         }
+        if (window.GdcNativeAddons && typeof window.GdcNativeAddons.enhanceShopCard === 'function') {
+          window.GdcNativeAddons.enhanceShopCard(this, item, card, owned);
+        }
         grid.appendChild(card);
       });
+      if (window.GdcNativeAddons && typeof window.GdcNativeAddons.onShopRendered === 'function') {
+        window.GdcNativeAddons.onShopRendered(this);
+      }
 
       const history = this.save.purchaseHistory || [];
       const sumEl = document.getElementById('shop-history-summary');
@@ -2748,6 +2760,25 @@
           list.appendChild(row);
         });
       }
+    }
+
+    grantExternalOrder(itemId, receipt = {}) {
+      const catalog = window.SHOP_CATALOG || [];
+      const item = catalog.find((it) => it.id === itemId);
+      if (!item) return { applied: false, notes: '' };
+      if (receipt.paymentId && this.save.processedPaymentIds.includes(receipt.paymentId)) {
+        return { applied: false, alreadyProcessed: true, notes: '' };
+      }
+      const notes = this._applyItemRewards(item, receipt);
+      if (this.sound && typeof this.sound.playUpgrade === 'function') {
+        this.sound.playUpgrade();
+      }
+      this._renderHome();
+      if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
+      if (this.dlgClan && this.dlgClan.open && typeof this._renderClanDialog === 'function') {
+        this._renderClanDialog();
+      }
+      return { applied: true, item, notes };
     }
 
     async _buyWithPi(item) {
