@@ -87,6 +87,13 @@
       this.pi = piBridge;
       this.i18n = i18n;
       this.session = loadJson(SESSION_KEY, null);
+      if (this.isPiExclusiveAuth() && this.session) {
+        const su = this.session.user;
+        if (!su || !su.isPi || su.demo || this.session.mode !== 'pi') {
+          this.session = null;
+          saveJson(SESSION_KEY, null);
+        }
+      }
       if (!this.session || !this.session.guestCode) {
         this.guestCode = (this.session && this.session.guestCode) || genCode('guest');
       } else {
@@ -170,6 +177,10 @@
       });
     }
 
+    isPiExclusiveAuth() {
+      return Boolean(this.pi && typeof this.pi.isPiExclusiveAuth === 'function' && this.pi.isPiExclusiveAuth());
+    }
+
     onChange(fn) {
       this.listeners.push(fn);
     }
@@ -207,6 +218,9 @@
 
     // ========== AUTH ==========
     async register(username, password, clanName, clanEmblem, crowns) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       const clean = String(username || '').trim().replace(/^@+/, '');
       if (clean.length < 3 || clean.length > 20) {
         throw new Error(this.i18n.t('authErrShortUser'));
@@ -260,6 +274,9 @@
     }
 
     async login(username, password) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       const clean = String(username || '').trim().replace(/^@+/, '');
       if (clean.length < 3) throw new Error(this.i18n.t('authErrShortUser'));
       if (String(password || '').length < 6) throw new Error(this.i18n.t('authErrShortPass'));
@@ -347,6 +364,7 @@
     }
 
     isAuth0Configured() {
+      if (this.isPiExclusiveAuth()) return false;
       const cfg = global.PI_CONFIG && global.PI_CONFIG.auth0;
       const isWeb = global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:');
       if (!cfg || !cfg.domain || !cfg.clientId || !isWeb) return false;
@@ -378,6 +396,9 @@
     }
 
     async startAuth0SocialLogin(provider) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       if (!this.isAuth0Configured()) {
         throw new Error('Auth0 não configurado.');
       }
@@ -418,6 +439,7 @@
     }
 
     async handleOAuthCallback(clanName, clanEmblem, crowns) {
+      if (this.isPiExclusiveAuth()) return null;
       let query;
       try {
         query = new URLSearchParams(global.location.search);
@@ -552,6 +574,9 @@
     }
 
     async socialLogin(provider, identifier, displayName, clanName, clanEmblem, crowns) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
       const cleanId = String(identifier || '').trim().slice(0, 80);
       if (cleanId.length < 3) {
         throw new Error(this.i18n.t('authSocialErrId'));
@@ -758,6 +783,9 @@
     }
 
     async addFriend(query) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('friendsPiLoginRequired'));
+      }
       const q = String(query || '').trim();
       if (!q) throw new Error(this.i18n.t('friendsNotFound'));
 
@@ -816,6 +844,9 @@
     }
 
     async respondFriendRequest(requestId, action) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('friendsPiLoginRequired'));
+      }
       if (this._hasServerSession()) {
         const res = await fetch(this._apiUrl('/api/friends/respond'), {
           method: 'POST',
@@ -836,6 +867,9 @@
     }
 
     async removeFriend(friendId) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('friendsPiLoginRequired'));
+      }
       if (this._hasServerSession()) {
         await fetch(this._apiUrl(`/api/friends/${encodeURIComponent(friendId)}`), {
           method: 'DELETE',
@@ -988,6 +1022,9 @@
     }
 
     async sendMessage(channel, text, clanName, clanEmblem, friendId) {
+      if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
+        throw new Error(this.i18n.t('chatPiLoginRequired'));
+      }
       const clean = String(text || '').trim().slice(0, 240);
       if (!clean) return null;
 

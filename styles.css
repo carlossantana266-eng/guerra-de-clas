@@ -2389,3 +2389,34 @@ kbd {
     font-size: 0.84rem;
   }
 }
+
+.home-account-row.is-pi-exclusive {
+  grid-template-columns: 1fr;
+}
+
+.home-account-row.is-pi-exclusive .pi-auth-btn {
+  padding: 0.25rem 0.8rem;
+  min-block-size: 46px;
+}
+
+.pi-gate-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  margin-top: 0.5rem;
+  background: rgba(255, 250, 236, 0.92);
+  border: 2px solid var(--gold-dark);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.pi-gate-box p {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--wood-dark);
+  line-height: 1.35;
+}
+

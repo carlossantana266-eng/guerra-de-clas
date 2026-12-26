@@ -149,6 +149,20 @@
       return this.isPiBrowser || this.inIframe || sandboxQuery;
     }
 
+    isPiExclusiveAuth() {
+      const host = ((global.location && global.location.hostname) || '').toLowerCase();
+      let renderHost = '';
+      if (this.backendUrl) {
+        try {
+          renderHost = new URL(this.backendUrl).hostname.toLowerCase();
+        } catch {
+          renderHost = '';
+        }
+      }
+      const isRenderDomain = Boolean(host && (host === renderHost || host.endsWith('.onrender.com')));
+      return Boolean(this.isPiContext() || isRenderDomain);
+    }
+
     init() {
       if (this.initialized) return;
       if (typeof global.Pi !== 'undefined' && global.Pi && typeof global.Pi.init === 'function') {
@@ -215,7 +229,7 @@
       if (this.sdkAvailable && this.isPiContext() && !this.hasBackend()) {
         return tr('modePiNoBackend', 'Pi Browser (sem backend)');
       }
-      if (!this.allowDemoFallback) {
+      if (!this.allowDemoFallback || this.isPiExclusiveAuth()) {
         return tr('modePiBrowserRequired', 'Use o Pi Browser (Mainnet)');
       }
       if (this.hasBackend()) {
@@ -246,7 +260,7 @@
       this.onIncompleteCallback = onIncompletePayment || null;
 
       if (!this.sdkAvailable || !this.isPiContext()) {
-        if (!this.allowDemoFallback) {
+        if (!this.allowDemoFallback || this.isPiExclusiveAuth()) {
           throw new Error('Abra o jogo no Pi Browser para entrar com sua conta Pi.');
         }
         this.user = {
@@ -324,7 +338,7 @@
 
       // Demo fallback outside Pi Browser / static hosts (GitHub Pages & offline APK)
       if (!this.sdkAvailable || !this.isPiContext() || !this.hasBackend()) {
-        if (!this.allowDemoFallback) {
+        if (!this.allowDemoFallback || this.isPiExclusiveAuth()) {
           throw new Error('Pagamentos reais em Pi exigem o Pi Browser e servidor backend configurado.');
         }
         return {
