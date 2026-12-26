@@ -2,7 +2,9 @@ package br.com.guerradeclas;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -19,10 +21,12 @@ import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private boolean pageReady = false;
+    private String pendingAuthCode = null;
     private static final String START_URL = "file:///android_asset/index.html";
     private static final String APK_UA_TAG = "GuerraDeClasAPK/1.0 AndroidAPK";
 
-    private static class ApkBridge {
+    private class ApkBridge {
         @JavascriptInterface
         public boolean isOfficialApk() {
             return true;
@@ -32,6 +36,51 @@ public class MainActivity extends Activity {
         public String getClientTag() {
             return APK_UA_TAG;
         }
+
+        @JavascriptInterface
+        public boolean openAuthInBrowser(String rawUrl) {
+            if (rawUrl == null || !rawUrl.startsWith("https://")) {
+                return false;
+            }
+            try {
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl));
+                browserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+                startActivity(browserIntent);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+    }
+
+    private void handleAuthIntent(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data == null) return;
+        if (!"guerradeclas".equalsIgnoreCase(data.getScheme()) || !"auth".equalsIgnoreCase(data.getHost())) {
+            return;
+        }
+        String rawCode = data.getQueryParameter("code");
+        if (rawCode == null) return;
+        String cleanCode = rawCode.trim().toUpperCase().replaceAll("[^A-Z0-9-]", "");
+        if (cleanCode.isEmpty()) return;
+        intent.setData(null);
+        pendingAuthCode = cleanCode;
+        dispatchPendingAuthCode();
+    }
+
+    private void dispatchPendingAuthCode() {
+        if (!pageReady || webView == null || pendingAuthCode == null) return;
+        final String codeToSend = pendingAuthCode;
+        webView.post(() -> {
+            if (webView == null) return;
+            String js = "(function(){ if(window.guerraApp && typeof window.guerraApp._handleApkAuthDeepLink==='function'){ window.guerraApp._handleApkAuthDeepLink('" + codeToSend + "'); return true; } return false; })()";
+            webView.evaluateJavascript(js, value -> {
+                if ("true".equals(value)) {
+                    pendingAuthCode = null;
+                }
+            });
+        });
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -81,6 +130,13 @@ public class MainActivity extends Activity {
                 String url = request.getUrl().toString();
                 return !url.startsWith("file:///android_asset/");
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                pageReady = true;
+                dispatchPendingAuthCode();
+            }
         });
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -103,7 +159,15 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        handleAuthIntent(getIntent());
         webView.loadUrl(START_URL);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleAuthIntent(intent);
     }
 
     @Override
@@ -140,11 +204,13 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.resumeTimers();
             webView.onResume();
+            dispatchPendingAuthCode();
         }
     }
 
     @Override
     protected void onDestroy() {
+        pageReady = false;
         if (webView != null) {
             webView.destroy();
             webView = null;

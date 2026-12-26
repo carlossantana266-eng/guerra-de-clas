@@ -2638,6 +2638,29 @@ kbd {
   cursor: not-allowed;
 }
 
+#auth-profile-subnote {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #b45309;
+  font-weight: 700;
+}
+
+#btn-auth-apk-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}
+
+#auth-profile-subnote.hidden,
+#btn-auth-apk-return.hidden,
+#btn-auth-reconnect.hidden {
+  display: none;
+}
+
 .code-link-box {
   margin-top: 0.65rem;
   padding-top: 0.65rem;
@@ -3010,6 +3033,7 @@ kbd {
           <div class="auth-user-meta">
             <strong id="auth-profile-name">@Usuario</strong>
             <span id="auth-profile-mode">Conta no Servidor</span>
+            <small id="auth-profile-subnote" class="hidden"></small>
           </div>
         </div>
         <div class="friend-code-box">
@@ -3020,6 +3044,8 @@ kbd {
         <button id="btn-auth-admin-grant" class="btn-admin-grant hidden" type="button">👑 Conceder Ouro &amp; VIP (Admin)</button>
         <button id="btn-auth-open-mod" class="btn-secondary btn-mod-admin hidden" type="button">🛡️ Moderação</button>
         <button id="btn-auth-link-code" class="btn-secondary hidden" type="button">🔗 Código de Sessão</button>
+        <a id="btn-auth-apk-return" class="btn-primary hidden" href="guerradeclas://auth" rel="noopener">📲 Voltar para o APK</a>
+        <button id="btn-auth-reconnect" class="btn-primary hidden" type="button">🔄 Reconectar Conta (Admin/Online)</button>
         <button id="btn-auth-logout" class="btn-secondary btn-danger-soft" type="button">Sair da Conta</button>
       </div>
 
@@ -3673,6 +3699,11 @@ kbd {
       authCodeLoginPlaceholder: 'Ex: GDC-XXXXXX',
       authCodeLoginBtn: 'Conectar',
       authCodeLoginOk: '✅ Sessão autenticada para @{user}!',
+      authLocalReconnectNote: '⚠️ Sessão local/offline (sem conexão verificada no servidor). Reconecte via Auth0 ou Código de Sessão para liberar recursos online/Admin.',
+      authReconnectBtn: '🔄 Reconectar Conta (Admin/Online)',
+      authSessionExpired: '⚠️ Sua sessão anterior expirou no servidor. Entre novamente para sincronizar seu perfil e benefícios.',
+      authApkBrowserOpened: '🌐 Conclua o login no navegador que acabou de abrir para retornar ao app automaticamente (ou cole o código abaixo).',
+      authApkReturnBtn: '📲 Voltar para o APK',
       modTitle: 'Moderação Admin',
       modIntro: 'Controle exclusivo de ADMIN_USERS: consulte o log de infrações, bana ou desbloqueie jogadores.',
       modTargetLabel: '@username do jogador',
@@ -3969,6 +4000,11 @@ kbd {
       authCodeLoginPlaceholder: 'Ex: GDC-XXXXXX',
       authCodeLoginBtn: 'Connect',
       authCodeLoginOk: '✅ Signed in as @{user}!',
+      authLocalReconnectNote: '⚠️ Offline/local session (unverified on server). Reconnect via Auth0 or Session Code to unlock online/Admin features.',
+      authReconnectBtn: '🔄 Reconnect Account (Admin/Online)',
+      authSessionExpired: '⚠️ Your previous session expired on the server. Sign in again to sync your profile and perks.',
+      authApkBrowserOpened: '🌐 Complete sign-in in the browser window to return to the app automatically (or paste the code below).',
+      authApkReturnBtn: '📲 Return to APK',
       modTitle: 'Admin Moderation',
       modIntro: 'ADMIN_USERS console: review the infractions log, ban, or unblock players.',
       modTargetLabel: 'Player @username',
@@ -4261,6 +4297,11 @@ kbd {
       authCodeLoginPlaceholder: 'Ej: GDC-XXXXXX',
       authCodeLoginBtn: 'Conectar',
       authCodeLoginOk: '✅ ¡Sesión iniciada como @{user}!',
+      authLocalReconnectNote: '⚠️ Sesión local/offline (sin verificación en el servidor). Reconecta vía Auth0 o Código de Sesión para activar funciones online/Admin.',
+      authReconnectBtn: '🔄 Reconectar Cuenta (Admin/Online)',
+      authSessionExpired: '⚠️ Tu sesión anterior expiró en el servidor. Vuelve a iniciar sesión para sincronizar tu perfil y beneficios.',
+      authApkBrowserOpened: '🌐 Completa el inicio de sesión en el navegador que se abrió para volver a la app automáticamente (o pega el código abajo).',
+      authApkReturnBtn: '📲 Volver a la APK',
       modTitle: 'Moderación Admin',
       modIntro: 'Consola de ADMIN_USERS: consulta el registro de infracciones, bloquea o desbloquea jugadores.',
       modTargetLabel: '@usuario del jugador',
@@ -5309,6 +5350,30 @@ window.PI_CONFIG = {
       return /^[a-z0-9.-]+(:\d+)?$/i.test(host);
     }
 
+    canLaunchExternalAuth0() {
+      if (this.isPiExclusiveAuth()) return false;
+      const cfg = global.PI_CONFIG && global.PI_CONFIG.auth0;
+      if (!cfg || !cfg.domain || !cfg.clientId) return false;
+      const hasNative = Boolean(
+        global.GuerraAndroidBridge &&
+        typeof global.GuerraAndroidBridge.openAuthInBrowser === 'function'
+      );
+      return Boolean(hasNative && this.pi && this.pi.isApkContainer());
+    }
+
+    startAuth0FromApk(provider) {
+      if (this.isPiExclusiveAuth()) {
+        throw new Error(this.i18n.t('authPiOnlyRequired'));
+      }
+      if (!this.canLaunchExternalAuth0()) return false;
+      if (this.hasServer()) {
+        fetch(this._apiUrl('/health'), { cache: 'no-store', keepalive: true }).catch(() => {});
+      }
+      const prov = provider === 'facebook' || provider === 'x' ? provider : 'google';
+      const target = `https://carlossantana266-eng.github.io/guerra-de-clas/?apk_oauth=${encodeURIComponent(prov)}`;
+      return Boolean(global.GuerraAndroidBridge.openAuthInBrowser(target));
+    }
+
     _canonicalRedirectUri() {
       const cleanPath = (global.location.pathname || '/').replace(/\/index\.html$/i, '/');
       return `${global.location.origin}${cleanPath}`;
@@ -5330,12 +5395,15 @@ window.PI_CONFIG = {
       saveJson(SOCIAL_SAVED_KEY, next);
     }
 
-    async startAuth0SocialLogin(provider) {
+    async startAuth0SocialLogin(provider, opts) {
       if (this.isPiExclusiveAuth()) {
         throw new Error(this.i18n.t('authPiOnlyRequired'));
       }
       if (!this.isAuth0Configured()) {
         throw new Error('Auth0 não configurado.');
+      }
+      if (this.hasServer()) {
+        fetch(this._apiUrl('/health'), { cache: 'no-store', keepalive: true }).catch(() => {});
       }
       const cfg = global.PI_CONFIG.auth0;
       const domain = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
@@ -5353,7 +5421,8 @@ window.PI_CONFIG = {
           provider,
           domain,
           clientId,
-          redirectUri
+          redirectUri,
+          apkHandoff: Boolean(opts && opts.apkHandoff)
         }));
       } catch {
         throw new Error(this.i18n.t('authErrServer'));
@@ -5433,10 +5502,13 @@ window.PI_CONFIG = {
 
       if (this.pi) await this.pi.probeBackend();
       if (this.hasServer()) {
+        const backoffMs = [1500, 3000, 5000, 8000];
         let lastErr = null;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
+        for (let attempt = 0; attempt <= backoffMs.length; attempt += 1) {
+          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
           try {
-            const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
+            const opts = {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -5447,12 +5519,22 @@ window.PI_CONFIG = {
                 clanEmblem,
                 crowns
               })
-            });
+            };
+            if (ctrl) opts.signal = ctrl.signal;
+            const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), opts);
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.user) {
+              if (typeof data.isAdmin === 'boolean') data.user.isAdmin = data.isAdmin;
               this._rememberSocialAccount(pending.provider, data.user.email || data.user.username, data.user);
               this._saveSession(data.token, data.user, pending.provider);
-              return { ok: true, user: data.user };
+              let apkHandoffCode = '';
+              if (pending.apkHandoff) {
+                try {
+                  const lc = await this.createLinkCode();
+                  if (lc && lc.code) apkHandoffCode = lc.code;
+                } catch (_) {}
+              }
+              return { ok: true, user: data.user, apkHandoffCode };
             }
             if (res.status === 401 || res.status === 400) {
               const authErr = new Error(data.error || this.i18n.t('authErrServer'));
@@ -5463,12 +5545,14 @@ window.PI_CONFIG = {
           } catch (err) {
             if (err && err.fatal) throw err;
             lastErr = err;
+          } finally {
+            if (timer) clearTimeout(timer);
           }
-          if (attempt < 2) {
-            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          if (attempt < backoffMs.length) {
+            await new Promise((r) => setTimeout(r, backoffMs[attempt]));
           }
         }
-        void lastErr;
+        throw lastErr || new Error(this.i18n.t('authErrServer'));
       }
 
       const userInfoRes = await fetch(`${scheme}://${pending.domain}/userinfo`, {
@@ -5599,6 +5683,15 @@ window.PI_CONFIG = {
       );
     }
 
+    isLocalOnlySession() {
+      const tok = this.session && this.session.token;
+      return Boolean(
+        this.session &&
+        this.session.user &&
+        (!tok || tok.startsWith('local-') || tok.startsWith('pi-local-') || tok.startsWith('oauth-'))
+      );
+    }
+
     async fetchSessionUser() {
       if (!this._hasServerSession()) return this.getUser();
       try {
@@ -5608,6 +5701,11 @@ window.PI_CONFIG = {
             Authorization: `Bearer ${this.session.token}`
           }
         });
+        if (res.status === 401) {
+          this.logout();
+          this._emit('auth_expired', { reason: 'expired' });
+          return null;
+        }
         if (!res.ok) return this.getUser();
         const data = await res.json();
         if (data && data.moderation) {
@@ -5665,6 +5763,7 @@ window.PI_CONFIG = {
       if (!res.ok || !data.user || !data.token) {
         throw new Error(data.error || this.i18n.t('authErrBadCreds'));
       }
+      if (typeof data.isAdmin === 'boolean') data.user.isAdmin = data.isAdmin;
       const mode = data.provider || data.user.provider || 'server';
       this._saveSession(data.token, data.user, mode);
       this.connectStream(data.user.clanName);
@@ -7116,6 +7215,21 @@ window.PI_CONFIG = {
       this._friendlyOpponent = null;
 
       const bootstrapPromise = (async () => {
+        if (this.social && !this.social.isPiExclusiveAuth()) {
+          try {
+            const q = new URLSearchParams(window.location.search || '');
+            const apkOauth = q.get('apk_oauth');
+            if (apkOauth && this.social.isAuth0Configured()) {
+              if (window.history && typeof window.history.replaceState === 'function') {
+                const cleanPath = (window.location.pathname || '/').replace(/\/index\.html$/i, '/');
+                window.history.replaceState({}, document.title, cleanPath);
+              }
+              await this.social.startAuth0SocialLogin(apkOauth, { apkHandoff: true });
+              return;
+            }
+          } catch (_) {}
+        }
+
         if (this.social && typeof this.social.handleOAuthCallback === 'function') {
           try {
             const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
@@ -7124,6 +7238,20 @@ window.PI_CONFIG = {
               await this._syncAdminPrivileges();
               this._renderHome();
               this._updateSocialBadges();
+              if (oauthRes.apkHandoffCode) {
+                this._pendingApkReturnCode = oauthRes.apkHandoffCode;
+                if (this.dlgAuth) {
+                  this._renderAuthDialog();
+                  if (!this.dlgAuth.open) this.dlgAuth.showModal();
+                  const formatted = this.t('authLinkCodeMsg', { code: oauthRes.apkHandoffCode });
+                  this._showAuthFeedback(formatted, 'ok');
+                }
+                setTimeout(() => {
+                  try {
+                    window.location.href = `guerradeclas://auth?code=${encodeURIComponent(oauthRes.apkHandoffCode)}`;
+                  } catch (_) {}
+                }, 180);
+              }
             }
           } catch (err) {
             if (this.dlgAuth) {
@@ -7145,7 +7273,7 @@ window.PI_CONFIG = {
             await this._syncAdminPrivileges();
           }
           this._renderHome();
-          if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+          if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog(true);
           if (this.dlgShop && this.dlgShop.open) this._renderShopDialog();
           if (this.dlgChat && this.dlgChat.open) this._renderChatDialog();
         }
@@ -7196,6 +7324,16 @@ window.PI_CONFIG = {
         }
         this.social.onChange((evType, payload) => {
           this._updateSocialBadges();
+          if (evType === 'auth_expired') {
+            this._adminHomeSeeded = false;
+            this._renderHome();
+            if (this.dlgAuth) {
+              this._renderAuthDialog();
+              if (!this.dlgAuth.open) this.dlgAuth.showModal();
+              this._showAuthFeedback(this.t('authSessionExpired'), 'err');
+            }
+            return;
+          }
           if (evType === 'auth' || evType === 'social_sync') {
             const u = this.social.getUser();
             if (u && u.clanName) this.save.clanName = u.clanName;
@@ -7702,28 +7840,30 @@ window.PI_CONFIG = {
           }
         });
       }
+      const btnAuthReconnect = document.getElementById('btn-auth-reconnect');
+      if (btnAuthReconnect) {
+        btnAuthReconnect.addEventListener('click', () => {
+          if (!this.social) return;
+          this.sound.playSelect();
+          this.social.logout();
+          this._adminHomeSeeded = false;
+          this._pendingApkReturnCode = '';
+          this._clearAuthFeedback();
+          this._renderAuthDialog();
+          this._renderHome();
+        });
+      }
       if (formCodeLogin) {
         formCodeLogin.addEventListener('submit', async (e) => {
           e.preventDefault();
-          if (!this.social || typeof this.social.exchangeLinkCode !== 'function') return;
           const inp = document.getElementById('code-login-input');
           const subBtn = document.getElementById('btn-code-login-submit');
           const code = inp ? inp.value.trim() : '';
           if (!code) return;
           if (subBtn) subBtn.disabled = true;
           try {
-            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
-            const res = await this.social.exchangeLinkCode(code, this.save.clanName, this.save.clanEmblem, totalCrowns);
-            if (inp) inp.value = '';
-            this.sound.playUpgrade();
-            await this._syncAdminPrivileges();
-            this._renderHome();
-            if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
-            const uname = (res && res.user && res.user.username) || '';
-            const okMsg = this.t('authCodeLoginOk', { user: uname });
-            this._showAuthFeedback(okMsg.includes(uname) ? okMsg : `${okMsg} @${uname}`, 'ok');
-          } catch (err) {
-            this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+            const ok = await this._handleApkAuthDeepLink(code);
+            if (ok && inp) inp.value = '';
           } finally {
             if (subBtn) subBtn.disabled = false;
           }
@@ -8019,6 +8159,8 @@ window.PI_CONFIG = {
       setText('btn-auth-admin-grant', 'adminAuthGrantBtn');
       setText('btn-auth-open-mod', 'modAdminBtn');
       setText('btn-auth-link-code', 'authLinkCodeBtn');
+      setText('btn-auth-apk-return', 'authApkReturnBtn');
+      setText('btn-auth-reconnect', 'authReconnectBtn');
       setText('lbl-code-login', 'authCodeLoginLabel');
       setText('btn-code-login-submit', 'authCodeLoginBtn');
       setText('dialog-report-title', 'reportTitle');
@@ -8344,7 +8486,7 @@ window.PI_CONFIG = {
       el.className = 'shop-feedback hidden';
     }
 
-    _switchAuthTab(tabName) {
+    _switchAuthTab(tabName, preserveFeedback = false) {
       const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
       const active = exclusive ? 'pi' : tabName;
       this._activeAuthTab = active;
@@ -8360,7 +8502,7 @@ window.PI_CONFIG = {
       if (socialSec) socialSec.classList.toggle('hidden', exclusive || active === 'pi');
       const codeLoginForm = document.getElementById('form-code-login');
       if (codeLoginForm) codeLoginForm.classList.toggle('hidden', exclusive || active === 'pi');
-      this._clearAuthFeedback();
+      if (!preserveFeedback) this._clearAuthFeedback();
     }
 
     async _handleSocialProviderClick(provider) {
@@ -8375,6 +8517,17 @@ window.PI_CONFIG = {
         try {
           await this.social.startAuth0SocialLogin(provider);
           return;
+        } catch (err) {
+          this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          return;
+        }
+      }
+      if (typeof this.social.canLaunchExternalAuth0 === 'function' && this.social.canLaunchExternalAuth0()) {
+        try {
+          if (this.social.startAuth0FromApk(provider)) {
+            this._showAuthFeedback(this.t('authApkBrowserOpened'), 'info');
+            return;
+          }
         } catch (err) {
           this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
           return;
@@ -8630,7 +8783,36 @@ window.PI_CONFIG = {
       return true;
     }
 
-    _renderAuthDialog() {
+    async _handleApkAuthDeepLink(rawCode) {
+      if (!this.social || typeof this.social.exchangeLinkCode !== 'function') return false;
+      if (this.pi && this.pi.isPiExclusiveAuth()) return false;
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return false;
+      try {
+        const res = await this.social.exchangeLinkCode(code);
+        this.sound.playUpgrade();
+        this._pendingApkReturnCode = '';
+        await this._syncAdminPrivileges();
+        this._renderHome();
+        if (this.dlgAuth) {
+          this._renderAuthDialog();
+          if (!this.dlgAuth.open) this.dlgAuth.showModal();
+          const uname = (res && ((res.user && res.user.username) || res.username)) || '';
+          const okMsg = this.t('authCodeLoginOk', { user: uname });
+          this._showAuthFeedback(okMsg.includes(uname) ? okMsg : `${okMsg} @${uname}`, 'ok');
+        }
+        return true;
+      } catch (err) {
+        if (this.dlgAuth) {
+          this._renderAuthDialog();
+          if (!this.dlgAuth.open) this.dlgAuth.showModal();
+          this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+        }
+        return false;
+      }
+    }
+
+    _renderAuthDialog(preserveFeedback = false) {
       const exclusive = Boolean(this.pi && this.pi.isPiExclusiveAuth());
       const user = this.social ? this.social.getUser() : null;
       const profView = document.getElementById('auth-profile-view');
@@ -8660,6 +8842,29 @@ window.PI_CONFIG = {
         const modeText = this.t(modeKey);
         modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
         modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
+
+        const isLocalOnly = Boolean(
+          this.social &&
+          typeof this.social.isLocalOnlySession === 'function' &&
+          this.social.isLocalOnlySession() &&
+          this.social.hasServer()
+        );
+        const subnoteEl = document.getElementById('auth-profile-subnote');
+        if (subnoteEl) {
+          if (isLocalOnly) {
+            subnoteEl.textContent = this.t('authLocalReconnectNote');
+            subnoteEl.classList.remove('hidden');
+          } else if (user.email) {
+            subnoteEl.textContent = user.email;
+            subnoteEl.classList.remove('hidden');
+          } else {
+            subnoteEl.textContent = '';
+            subnoteEl.classList.add('hidden');
+          }
+        }
+        const reconnectBtn = document.getElementById('btn-auth-reconnect');
+        if (reconnectBtn) reconnectBtn.classList.toggle('hidden', !isLocalOnly);
+
         const grantBtn = document.getElementById('btn-auth-admin-grant');
         if (grantBtn) grantBtn.classList.toggle('hidden', !user.isAdmin);
         const modBtn = document.getElementById('btn-auth-open-mod');
@@ -8668,6 +8873,18 @@ window.PI_CONFIG = {
         if (linkCodeBtn) {
           const canLink = Boolean(this.social && typeof this.social._hasServerSession === 'function' && this.social._hasServerSession());
           linkCodeBtn.classList.toggle('hidden', !canLink);
+        }
+        const apkReturnBtn = document.getElementById('btn-auth-apk-return');
+        if (apkReturnBtn) {
+          const showApkRet = Boolean(
+            !exclusive &&
+            this._pendingApkReturnCode &&
+            !(this.pi && typeof this.pi.isApkContainer === 'function' && this.pi.isApkContainer())
+          );
+          if (showApkRet) {
+            apkReturnBtn.setAttribute('href', `guerradeclas://auth?code=${encodeURIComponent(this._pendingApkReturnCode)}`);
+          }
+          apkReturnBtn.classList.toggle('hidden', !showApkRet);
         }
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
       } else if (!exclusive && this._socialProvider && socialView) {
@@ -8680,7 +8897,7 @@ window.PI_CONFIG = {
         profView.classList.add('hidden');
         guestView.classList.remove('hidden');
         if (socialView) socialView.classList.add('hidden');
-        this._switchAuthTab(exclusive ? 'pi' : (this._activeAuthTab || 'signin'));
+        this._switchAuthTab(exclusive ? 'pi' : (this._activeAuthTab || 'signin'), preserveFeedback);
       }
 
       const langWrap = document.getElementById('auth-lang-buttons');

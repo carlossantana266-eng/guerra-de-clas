@@ -754,6 +754,49 @@ async function piRequest(endpoint, options = {}) {
   return { ok: res.ok, status: res.status, data: json };
 }
 
+const auth0JwksCache = { keys: null, fetchedAt: 0, domain: '' };
+
+async function getAuth0Jwks(domain) {
+  const now = Date.now();
+  if (auth0JwksCache.keys && auth0JwksCache.domain === domain && now - auth0JwksCache.fetchedAt < 3600000) {
+    return auth0JwksCache.keys;
+  }
+  const scheme = domain.startsWith('127.0.0.1:') ? 'http' : 'https';
+  const res = await fetch(`${scheme}://${domain}/.well-known/jwks.json`);
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data || !Array.isArray(data.keys)) return null;
+  auth0JwksCache.keys = data.keys;
+  auth0JwksCache.domain = domain;
+  auth0JwksCache.fetchedAt = now;
+  return data.keys;
+}
+
+async function verifyAuth0IdToken(idToken, domain) {
+  try {
+    if (typeof idToken !== 'string' || !idToken.trim() || !domain) return null;
+    const parts = idToken.trim().split('.');
+    if (parts.length !== 3) return null;
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!header || header.alg !== 'RS256' || !payload || !payload.sub) return null;
+    const expectedIssHttps = `https://${domain}/`;
+    const expectedIssHttp = `http://${domain}/`;
+    if (payload.iss && payload.iss !== expectedIssHttps && payload.iss !== expectedIssHttp) return null;
+    if (payload.exp && Number(payload.exp) * 1000 < Date.now() - 60000) return null;
+    const keys = await getAuth0Jwks(domain);
+    if (!keys || !keys.length) return null;
+    const jwk = header.kid ? keys.find((k) => k.kid === header.kid) : keys[0];
+    if (!jwk) return null;
+    const pubKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+    const sig = Buffer.from(parts[2], 'base64url');
+    const valid = crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), pubKey, sig);
+    return valid ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
 function requirePiApiKey(res) {
   if (!PI_API_KEY) {
     sendJson(res, 503, {
@@ -1376,28 +1419,48 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const sub = String(profile.sub);
+      let idClaims = null;
+      if (typeof body.idToken === 'string' && body.idToken.trim()) {
+        const verifiedId = await verifyAuth0IdToken(body.idToken, AUTH0_DOMAIN);
+        if (verifiedId && String(verifiedId.sub) === sub) {
+          idClaims = verifiedId;
+        }
+      }
+
       let provider = SOCIAL_PROVIDERS.has(body.provider) ? body.provider : 'google';
       if (sub.startsWith('google-oauth2|')) provider = 'google';
       else if (sub.startsWith('facebook|')) provider = 'facebook';
       else if (sub.startsWith('twitter|')) provider = 'x';
 
-      const rawCandidateEmail = typeof profile.email === 'string'
+      const emailFromProfile = typeof profile.email === 'string'
         ? profile.email
         : (Array.isArray(profile.emails) && profile.emails[0]
           ? (typeof profile.emails[0] === 'string' ? profile.emails[0] : profile.emails[0].value)
           : '');
-      const verifiedEmail = typeof rawCandidateEmail === 'string' && rawCandidateEmail.trim() && profile.email_verified !== false
-        ? rawCandidateEmail.trim().toLowerCase()
+      const emailFromId = idClaims && typeof idClaims.email === 'string' ? idClaims.email : '';
+      let verifiedEmail = '';
+      if (emailFromProfile && emailFromProfile.trim() && profile.email_verified !== false) {
+        verifiedEmail = emailFromProfile.trim().toLowerCase();
+      } else if (emailFromId && emailFromId.trim() && idClaims.email_verified !== false) {
+        verifiedEmail = emailFromId.trim().toLowerCase();
+      }
+
+      const handleCandidate = profile.nickname
+        || (idClaims && idClaims.nickname)
+        || profile.preferred_username
+        || (idClaims && idClaims.preferred_username)
+        || profile.username
+        || '';
+      const rawHandle = typeof handleCandidate === 'string'
+        ? String(handleCandidate).trim().replace(/^@+/, '').toLowerCase()
         : '';
-      const rawHandle = typeof (profile.nickname || profile.preferred_username || profile.username) === 'string'
-        ? String(profile.nickname || profile.preferred_username || profile.username).trim().replace(/^@+/, '').toLowerCase()
-        : '';
-      const rawFullName = typeof profile.name === 'string' ? profile.name.trim().toLowerCase() : '';
+      const fullNameCandidate = profile.name || (idClaims && idClaims.name) || '';
+      const rawFullName = typeof fullNameCandidate === 'string' ? fullNameCandidate.trim().toLowerCase() : '';
 
       const uid = `oa_${provider}_${crypto.createHash('sha1').update(sub).digest('hex').slice(0, 12)}`;
       const social = readSocial();
       let user = social.users[uid];
-      const rawName = profile.nickname || profile.preferred_username || profile.username || profile.name || (verifiedEmail ? verifiedEmail.split('@')[0] : provider);
+      const rawName = handleCandidate || fullNameCandidate || (verifiedEmail ? verifiedEmail.split('@')[0] : provider);
       if (!user) {
         const username = ensureUniqueUsername(social, rawName, uid);
         user = {
