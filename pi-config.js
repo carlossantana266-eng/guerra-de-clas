@@ -22,7 +22,7 @@ window.PI_CONFIG = {
   // Opcional: conecte um tenant Auth0 (SPA com Google, Facebook e X/Twitter habilitados)
   // para login OAuth real com PKCE. Sem preencher, usa vinculação rápida local/servidor.
   auth0: {
-    domain: '',
-    clientId: ''
+    domain: 'dev-yknu2rbvotllw1mj.us.auth0.com',
+    clientId: 'wckQKwjDJftdcwEsGPCrKzhQJW7bVu7v'
   }
 };

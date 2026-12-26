@@ -1,14 +1,14 @@
-const CACHE_NAME = 'guerra-de-clas-v6';
+const CACHE_NAME = 'guerra-de-clas-v7';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
-  './i18n.js?v=6',
-  './pi-config.js?v=6',
-  './pi-bridge.js?v=6',
-  './social.js?v=6',
-  './audio.js?v=6',
-  './game.js?v=6',
+  './styles.css?v=7',
+  './i18n.js?v=7',
+  './pi-config.js?v=7',
+  './pi-bridge.js?v=7',
+  './social.js?v=7',
+  './audio.js?v=7',
+  './game.js?v=7',
   './manifest.webmanifest',
   './icons/favicon-64.png',
   './icons/icon-192.png',
@@ -34,6 +34,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/health') return;
+  if (url.searchParams.has('code') || url.searchParams.has('state') || url.searchParams.has('error')) return;
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
