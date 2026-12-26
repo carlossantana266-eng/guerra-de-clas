@@ -393,21 +393,28 @@
       this._socialProvider = null;
       this._friendlyOpponent = null;
 
+      if (this.social && typeof this.social.handleOAuthCallback === 'function') {
+        const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
+        this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns).then((oauthRes) => {
+          if (oauthRes && oauthRes.ok) {
+            this._renderHome();
+            this._updateSocialBadges();
+            this.social.connectStream(this.save.clanName);
+            this.social.refreshFriends();
+            if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+          }
+        }).catch((err) => {
+          if (this.dlgAuth) {
+            this._renderAuthDialog();
+            if (!this.dlgAuth.open) this.dlgAuth.showModal();
+            this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
+          }
+        });
+      }
+
       if (this.pi && typeof this.pi.probeBackend === 'function') {
-        this.pi.probeBackend().then(async () => {
+        this.pi.probeBackend().then(() => {
           if (this.social) {
-            const totalCrowns = Object.values(this.save.rivalCrowns).reduce((a, b) => a + b, 0);
-            try {
-              const oauthRes = await this.social.handleOAuthCallback(this.save.clanName, this.save.clanEmblem, totalCrowns);
-              if (oauthRes && oauthRes.ok) {
-                this._renderHome();
-                if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
-              }
-            } catch (err) {
-              if (this.dlgAuth) {
-                this._showAuthFeedback((err && err.message) || this.t('authErrServer'), 'err');
-              }
-            }
             this.social.connectStream(this.save.clanName);
             this.social.refreshFriends();
           }

@@ -351,7 +351,14 @@
       const isWeb = global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:');
       if (!cfg || !cfg.domain || !cfg.clientId || !isWeb) return false;
       const host = String(cfg.domain).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      const cid = String(cfg.clientId).trim();
+      if (!cid || /[\[\]\s<>]/.test(cid)) return false;
       return /^[a-z0-9.-]+(:\d+)?$/i.test(host);
+    }
+
+    _canonicalRedirectUri() {
+      const cleanPath = (global.location.pathname || '/').replace(/\/index\.html$/i, '/');
+      return `${global.location.origin}${cleanPath}`;
     }
 
     getSavedSocialAccounts(provider) {
@@ -381,7 +388,7 @@
       const verifier = randomPkceString(32);
       const state = randomPkceString(18);
       const challenge = await sha256Base64Url(verifier);
-      const redirectUri = `${global.location.origin}${global.location.pathname}`;
+      const redirectUri = this._canonicalRedirectUri();
 
       try {
         global.sessionStorage.setItem(PKCE_SESSION_KEY, JSON.stringify({
@@ -420,25 +427,33 @@
       const code = query.get('code');
       const state = query.get('state');
       const oauthErr = query.get('error');
-      if ((!code && !oauthErr) || !state) return null;
+      if (!code && !oauthErr) return null;
 
       let pending = null;
       try {
         const raw = global.sessionStorage.getItem(PKCE_SESSION_KEY);
         if (raw) pending = JSON.parse(raw);
-        global.sessionStorage.removeItem(PKCE_SESSION_KEY);
       } catch {
         pending = null;
       }
 
+      if (!pending && !state) return null;
+
+      try {
+        global.sessionStorage.removeItem(PKCE_SESSION_KEY);
+      } catch {
+        // Ignore storage cleanup failure
+      }
+
       if (global.history && typeof global.history.replaceState === 'function') {
-        global.history.replaceState({}, global.document.title, global.location.pathname);
+        const cleanPath = (global.location.pathname || '/').replace(/\/index\.html$/i, '/');
+        global.history.replaceState({}, global.document.title, cleanPath);
       }
 
       if (oauthErr) {
-        throw new Error(query.get('error_description') || this.i18n.t('authErrServer'));
+        throw new Error(query.get('error_description') || oauthErr || this.i18n.t('authErrServer'));
       }
-      if (!pending || pending.state !== state) {
+      if (!pending || !state || pending.state !== state || !pending.verifier || !/^[a-z0-9.-]+(:\d+)?$/i.test(String(pending.domain || ''))) {
         throw new Error(this.i18n.t('authErrServer'));
       }
 
@@ -459,22 +474,35 @@
         throw new Error(tokenData.error_description || this.i18n.t('authErrServer'));
       }
 
+      if (this.pi) await this.pi.probeBackend();
       if (this.hasServer()) {
-        const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            accessToken: tokenData.access_token,
-            provider: pending.provider,
-            clanName,
-            clanEmblem,
-            crowns
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
-        this._saveSession(data.token, data.user, pending.provider);
-        return { ok: true, user: data.user };
+        try {
+          const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              accessToken: tokenData.access_token,
+              provider: pending.provider,
+              clanName,
+              clanEmblem,
+              crowns
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.user) {
+            this._rememberSocialAccount(pending.provider, data.user.username, data.user);
+            this._saveSession(data.token, data.user, pending.provider);
+            return { ok: true, user: data.user };
+          }
+          if (res.status === 401) {
+            const authErr = new Error(data.error || this.i18n.t('authErrServer'));
+            authErr.fatal = true;
+            throw authErr;
+          }
+        } catch (err) {
+          if (err && err.fatal) throw err;
+          // Remote backend cold-starting or lacking AUTH0_DOMAIN: fall through to Auth0 /userinfo
+        }
       }
 
       const userInfoRes = await fetch(`${scheme}://${pending.domain}/userinfo`, {
@@ -484,18 +512,41 @@
       if (!userInfoRes.ok || !profile || !profile.sub) {
         throw new Error(this.i18n.t('authErrServer'));
       }
-      const rawName = String(profile.nickname || profile.name || profile.email || pending.provider).split('@')[0].replace(/\s+/g, '_').slice(0, 20);
-      const cleanName = rawName.length >= 3 ? rawName : `${rawName}_gdc`;
+      const rawName = String(profile.nickname || profile.preferred_username || profile.name || profile.email || pending.provider)
+        .split('@')[0]
+        .replace(/\s+/g, '_')
+        .replace(/[^a-zA-Z0-9._-\u00C0-\u024F]/g, '')
+        .slice(0, 18);
+      const cleanName = rawName.length >= 3 ? rawName : `${rawName || pending.provider}_gdc`.slice(0, 18);
+      const accounts = loadJson(LOCAL_ACCOUNTS_KEY, {});
+      const subHash = (await localHash(`${pending.provider}:${profile.sub}`)).slice(0, 12);
+      const localKey = `oa_${pending.provider}_${subHash}`;
+      let savedAcc = accounts[localKey];
+      if (!savedAcc) {
+        savedAcc = {
+          id: localKey,
+          username: cleanName,
+          friendCode: genCode(profile.sub),
+          provider: pending.provider,
+          clanName: clanName || 'Clã Escudo Azul',
+          clanEmblem: clanEmblem || '🛡️',
+          crowns: Number(crowns || 0),
+          isPi: false
+        };
+        accounts[localKey] = savedAcc;
+        saveJson(LOCAL_ACCOUNTS_KEY, accounts);
+      }
       const user = {
-        id: `oa_${pending.provider}_${await localHash(profile.sub)}`,
-        username: cleanName,
-        friendCode: genCode(profile.sub),
-        clanName: clanName || 'Clã Escudo Azul',
-        clanEmblem: clanEmblem || '🛡️',
-        crowns: Number(crowns || 0),
+        id: savedAcc.id,
+        username: savedAcc.username || cleanName,
+        friendCode: savedAcc.friendCode,
+        clanName: savedAcc.clanName || clanName || 'Clã Escudo Azul',
+        clanEmblem: savedAcc.clanEmblem || clanEmblem || '🛡️',
+        crowns: Number(savedAcc.crowns || crowns || 0),
         isPi: false,
         provider: pending.provider
       };
+      this._rememberSocialAccount(pending.provider, profile.email || user.username, user);
       this._saveSession(`oauth-${pending.provider}-${Date.now()}`, user, pending.provider);
       return { ok: true, user };
     }

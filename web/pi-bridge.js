@@ -94,15 +94,23 @@
     return Boolean(cfg.sandbox);
   }
 
+  function normalizeBackendUrl(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const clean = raw.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[a-z0-9.-]+(:\d+)?(\/[^\s?#[\]]*)?$/i.test(clean)) return '';
+    return clean;
+  }
+
   function resolveBackendUrl() {
     const cfg = global.PI_CONFIG || {};
     try {
       const b = new URLSearchParams(global.location.search).get('backend');
-      if (b && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(b)) return b.replace(/\/+$/, '');
+      const fromQuery = normalizeBackendUrl(b);
+      if (fromQuery) return fromQuery;
     } catch {
       // Ignore invalid URL
     }
-    return (cfg.backendUrl || '').replace(/\/+$/, '');
+    return normalizeBackendUrl(cfg.backendUrl || '');
   }
 
   class PiNetworkBridge {
@@ -172,8 +180,12 @@
           this.backendPiReady = false;
           return false;
         }
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
         try {
-          const res = await fetch(this._apiUrl('/health'), { cache: 'no-store' });
+          const fetchOpts = { cache: 'no-store' };
+          if (ctrl) fetchOpts.signal = ctrl.signal;
+          const res = await fetch(this._apiUrl('/health'), fetchOpts);
           if (res.ok) {
             const data = await res.json().catch(() => null);
             if (data && data.service === 'guerra-de-clas-pi-backend') {
@@ -184,7 +196,9 @@
             }
           }
         } catch {
-          // Static host without backend
+          // Static host or cold-starting remote backend
+        } finally {
+          if (timer) clearTimeout(timer);
         }
         this.backendChecked = true;
         this.backendReachable = Boolean(this.backendUrl);

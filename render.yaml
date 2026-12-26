@@ -13,5 +13,7 @@ services:
         sync: false
       - key: PI_VALIDATION_KEY
         sync: false
+      - key: AUTH0_DOMAIN
+        sync: false
       - key: CORS_ORIGIN
         value: "*"
