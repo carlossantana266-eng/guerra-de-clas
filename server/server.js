@@ -406,6 +406,288 @@ function dmChannelId(idA, idB) {
   return idA < idB ? `dm:${idA}:${idB}` : `dm:${idB}:${idA}`;
 }
 
+function renderLegalPage(kind) {
+  const isTerms = kind === 'terms';
+  const pageTitle = isTerms ? 'Termos de Serviço — Guerra de Clãs' : 'Política de Privacidade — Guerra de Clãs';
+  const heading = isTerms ? 'Termos de Serviço' : 'Política de Privacidade';
+  const subtitle = isTerms
+    ? 'Regras de uso do jogo Guerra de Clãs, contas sociais e transações na Pi Network.'
+    : 'Como o Guerra de Clãs coleta, utiliza e protege os dados dos jogadores.';
+  const updatedAt = '26 de dezembro de 2026';
+
+  const bodyHtml = isTerms
+    ? `
+      <section aria-labelledby="t-aceitacao">
+        <h2 id="t-aceitacao">1. Aceitação dos Termos</h2>
+        <p>Ao acessar ou jogar <strong>Guerra de Clãs</strong> pelo site oficial, pelo Pi Browser ou pelo aplicativo Android, você concorda com estes Termos de Serviço. Caso não concorde com qualquer condição, interrompa o uso do jogo.</p>
+      </section>
+      <section aria-labelledby="t-licenca">
+        <h2 id="t-licenca">2. Natureza do Serviço e Licença de Uso</h2>
+        <p><strong>Guerra de Clãs</strong> é um jogo gratuito de estratégia em tempo real com progressão de cartas, campanhas contra clãs, lista de amigos, duelos e chat ao vivo. Concedemos a você uma licença pessoal, não exclusiva, revogável e intransferível para usufruir do jogo para fins de entretenimento.</p>
+      </section>
+      <section aria-labelledby="t-contas">
+        <h2 id="t-contas">3. Contas de Jogador e Autenticação</h2>
+        <ul>
+          <li>Você pode jogar como convidado ou criar uma conta usando usuário e senha, autenticação via <strong>Pi Network</strong> ou vinculação social via <strong>Google</strong>, <strong>Facebook</strong> e <strong>X (Twitter)</strong> (processada por OAuth 2.0 PKCE via Auth0).</li>
+          <li>Você é responsável por manter a confidencialidade do seu acesso e pelas atividades realizadas na sua conta.</li>
+          <li>É proibido tentar burlar mecanismos de autenticação, explorar falhas no servidor ou falsificar identidades de outros comandantes.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="t-compras">
+        <h2 id="t-compras">4. Compras na Pi Network e Itens Virtuais</h2>
+        <ul>
+          <li>As compras com criptomoeda <strong>Pi (π)</strong> na Loja do Clã (<em>Punhado de Ouro</em>, <em>Baú do Tesouro</em>, <em>Cofre Real</em>, <em>Baú de Guerra</em>, <em>Pacote Fundador</em> e <em>Passe do Clã VIP</em>) são processadas exclusivamente dentro do <strong>Pi Browser</strong> utilizando o SDK oficial da Pi Network com validação e conclusão no servidor.</li>
+          <li>Todos os itens adquiridos no jogo (Ouro, evoluções de cartas, emblemas, molduras e bônus de batalha) são bens digitais virtuais vinculados ao uso dentro do aplicativo, sem valor monetário fora do jogo.</li>
+          <li>Depois que uma transação é assinada na Pi Wallet e confirmada na blockchain da Pi Network, a entrega é definitiva e não reembolsável, salvo em caso de falha técnica na entrega, hipótese em que o servidor realiza a recuperação automática de pedidos concluídos.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="t-conduta">
+        <h2 id="t-conduta">5. Conduta no Chat ao Vivo e Duelos</h2>
+        <p>No Chat Global, Chat do Clã, Mensagens Diretas e Pedidos de Amizade, não é permitido enviar spam, conteúdo ilegal, ofensivo, assédio, golpes ou links maliciosos. O servidor aplica controles automáticos de frequência (rate limit) e pode suspender contas que violem estas regras.</p>
+      </section>
+      <section aria-labelledby="t-disponibilidade">
+        <h2 id="t-disponibilidade">6. Disponibilidade, Alterações e Contato</h2>
+        <p>O serviço é fornecido "no estado em que se encontra", podendo passar por manutenções, balanceamentos de cartas e atualizações de versão. Podemos atualizar estes Termos periodicamente mantendo a data de revisão nesta página. Dúvidas ou solicitações podem ser enviadas pelo repositório oficial em <a href="https://github.com/carlossantana266-eng/guerra-de-clas" rel="noopener noreferrer">github.com/carlossantana266-eng/guerra-de-clas</a>.</p>
+      </section>
+    `
+    : `
+      <section aria-labelledby="p-visao">
+        <h2 id="p-visao">1. Visão Geral</h2>
+        <p>Esta Política de Privacidade descreve quais informações são tratadas quando você utiliza o jogo <strong>Guerra de Clãs</strong> no site web, no Pi Browser ou no APK Android offline.</p>
+      </section>
+      <section aria-labelledby="p-dados">
+        <h2 id="p-dados">2. Dados Coletados</h2>
+        <ul>
+          <li><strong>Dados de perfil e jogo:</strong> nome de usuário, código de amigo (<code>#GDC-...</code>), nome e emblema do clã, coroas conquistadas e progresso de partidas sincronizados com sua conta.</li>
+          <li><strong>Login tradicional:</strong> nome de usuário e hash criptográfico da senha (<code>scrypt</code> com salt aleatório — nunca armazenamos senhas em texto puro).</li>
+          <li><strong>Login via Pi Network:</strong> identificador único (<code>uid</code>) e nome de usuário Pioneer validados diretamente na API oficial da Pi Network (<code>/v2/me</code>).</li>
+          <li><strong>Login social (Google, Facebook e X):</strong> identificador de usuário (<code>sub</code>), apelido ou nome público e, quando fornecido pelo provedor via Auth0, endereço de e-mail usado apenas para identificar e vincular sua conta no jogo. Nunca recebemos nem armazenamos sua senha dessas redes sociais.</li>
+          <li><strong>Pagamentos Pi:</strong> identificador da ordem (<code>paymentId</code>), hash da transação (<code>txid</code>), produto selecionado e <code>uid</code> para aprovar, concluir e restaurar entregas. Nunca acessamos chaves privadas ou frases-semente da sua carteira Pi.</li>
+          <li><strong>Social e Chat ao Vivo:</strong> lista de amigos, convites enviados/recebidos e mensagens publicadas nos canais Global, Clã e Mensagens Diretas.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="p-local">
+        <h2 id="p-local">3. Armazenamento Local no Dispositivo</h2>
+        <p>Utilizamos <code>localStorage</code>, <code>sessionStorage</code> e cache de Service Worker apenas para salvar seu baralho, Ouro, idioma selecionado (PT/EN/ES), token de sessão, histórico local de compras, estado temporário PKCE de autenticação e suporte ao modo offline no APK Android.</p>
+      </section>
+      <section aria-labelledby="p-compartilhamento">
+        <h2 id="p-compartilhamento">4. Compartilhamento com Terceiros</h2>
+        <p>Não vendemos nem alugamos dados pessoais. As informações trafegam apenas para os provedores técnicos indispensáveis ao funcionamento do jogo:</p>
+        <ul>
+          <li><strong>Pi Network Platform API</strong> — validação de identidade Pioneer e aprovação/conclusão de pagamentos em Pi;</li>
+          <li><strong>Auth0</strong> — autenticação OAuth 2.0 com PKCE quando você escolhe entrar com Google, Facebook ou X;</li>
+          <li><strong>Render &amp; GitHub Pages</strong> — hospedagem segura (HTTPS) do aplicativo web e do servidor de API/Chat.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="p-direitos">
+        <h2 id="p-direitos">5. Segurança, Retenção e Seus Direitos</h2>
+        <p>Tokens de sessão são assinados com HMAC-SHA256 e comunicações de rede utilizam HTTPS. Você pode encerrar sua sessão a qualquer momento em <em>Conta &amp; Login → Sair da Conta</em> ou limpar os dados locais no navegador/aparelho. Para solicitar exclusão de registros armazenados no servidor, abra uma solicitação no repositório oficial <a href="https://github.com/carlossantana266-eng/guerra-de-clas" rel="noopener noreferrer">github.com/carlossantana266-eng/guerra-de-clas</a> informando seu nome de usuário ou código de amigo.</p>
+      </section>
+      <section aria-labelledby="p-atualizacoes">
+        <h2 id="p-atualizacoes">6. Atualizações desta Política</h2>
+        <p>Podemos atualizar esta Política de Privacidade conforme novas funcionalidades forem adicionadas ao Guerra de Clãs, indicando sempre a data da última revisão no topo desta página.</p>
+      </section>
+    `;
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a2a" />
+  <title>${pageTitle}</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-deep: #1b2e22;
+      --bg-forest: #243e2d;
+      --parchment: #f6eedc;
+      --parchment-border: #cbb484;
+      --ink: #241a0d;
+      --ink-muted: #5c4932;
+      --gold: #d49b24;
+      --royal: #1c4c9c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-forest) 100%);
+      padding: 1.25rem;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--gold);
+      color: #1c1306;
+      font-weight: 700;
+      padding: 0.5rem 0.9rem;
+      border-radius: 0.5rem;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 1rem;
+      z-index: 10;
+    }
+    .wrap {
+      max-width: 72ch;
+      margin: 0 auto;
+      background: var(--parchment);
+      border: 2px solid var(--parchment-border);
+      border-radius: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    header {
+      background: linear-gradient(180deg, #274432 0%, #1d3325 100%);
+      color: #fdf6e6;
+      padding: 1.4rem 1.6rem;
+      border-bottom: 3px solid var(--gold);
+    }
+    .brand-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    .brand-name {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+      color: #ffd666;
+    }
+    nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    nav a {
+      display: inline-block;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: #fdf6e6;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    nav a[aria-current="page"] {
+      background: #ffd666;
+      color: #241a0d;
+      border-color: #ffd666;
+    }
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.5rem, 3vw, 1.95rem);
+      line-height: 1.25;
+    }
+    .subtitle {
+      margin: 0;
+      color: #e6dcc7;
+      font-size: 0.96rem;
+    }
+    .meta {
+      margin: 0.55rem 0 0;
+      font-size: 0.84rem;
+      color: #d6caa9;
+    }
+    main {
+      padding: 1.5rem 1.6rem 1.75rem;
+    }
+    section + section {
+      margin-top: 1.4rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid rgba(102, 82, 57, 0.22);
+    }
+    h2 {
+      margin: 0 0 0.55rem;
+      font-size: 1.15rem;
+      color: #1c3a28;
+    }
+    p { margin: 0 0 0.75rem; }
+    ul {
+      margin: 0.25rem 0 0.75rem;
+      padding-left: 1.25rem;
+    }
+    li + li { margin-top: 0.45rem; }
+    code {
+      background: rgba(102, 82, 57, 0.12);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    a { color: var(--royal); }
+    a:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px;
+    }
+    footer {
+      padding: 1rem 1.6rem 1.25rem;
+      background: #eadcc0;
+      border-top: 1px solid var(--parchment-border);
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    @media (max-width: 520px) {
+      body { padding: 0.7rem; }
+      header, main, footer { padding-left: 1.1rem; padding-right: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
+  <div class="wrap">
+    <header>
+      <div class="brand-row">
+        <span class="brand-name">🛡️ Guerra de Clãs</span>
+        <nav aria-label="Documentos legais e jogo">
+          <ul>
+            <li><a href="/">Jogar Agora</a></li>
+            <li><a href="/termos"${isTerms ? ' aria-current="page"' : ''}>Termos de Serviço</a></li>
+            <li><a href="/privacidade"${!isTerms ? ' aria-current="page"' : ''}>Política de Privacidade</a></li>
+          </ul>
+        </nav>
+      </div>
+      <h1>${heading}</h1>
+      <p class="subtitle">${subtitle}</p>
+      <p class="meta">Última atualização: ${updatedAt}</p>
+    </header>
+    <main id="main-content" tabindex="-1">
+      ${bodyHtml}
+    </main>
+    <footer>
+      <span>Guerra de Clãs — Estratégia Medieval &amp; Pi Network</span>
+      <span><a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></span>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
+function sendHtml(res, status, html) {
+  res.writeHead(status, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-cache'
+  });
+  res.end(html);
+}
+
 function serveStatic(reqPath, res) {
   let cleanPath = reqPath === '/' ? '/index.html' : reqPath;
   try {
@@ -461,6 +743,16 @@ const server = http.createServer(async (req, res) => {
         auth0Configured: Boolean(AUTH0_DOMAIN),
         features: ['pi-payments', 'auth', 'social-auth', 'friends', 'live-chat']
       });
+      return;
+    }
+
+    if (req.method === 'GET' && (pathname === '/termos' || pathname === '/termos/')) {
+      sendHtml(res, 200, renderLegalPage('terms'));
+      return;
+    }
+
+    if (req.method === 'GET' && (pathname === '/privacidade' || pathname === '/privacidade/')) {
+      sendHtml(res, 200, renderLegalPage('privacy'));
       return;
     }
 
