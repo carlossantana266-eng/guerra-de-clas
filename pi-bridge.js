@@ -215,6 +215,9 @@
       if (this.sdkAvailable && this.isPiContext() && !this.hasBackend()) {
         return tr('modePiNoBackend', 'Pi Browser (sem backend)');
       }
+      if (!this.allowDemoFallback) {
+        return tr('modePiBrowserRequired', 'Use o Pi Browser (Mainnet)');
+      }
       if (this.hasBackend()) {
         return tr('modeServerDemo', 'Modo Demo (use Pi Browser p/ π)');
       }
@@ -242,7 +245,7 @@
       await this.probeBackend();
       this.onIncompleteCallback = onIncompletePayment || null;
 
-      if (!this.sdkAvailable || (!this.isPiContext() && this.allowDemoFallback)) {
+      if (!this.sdkAvailable || !this.isPiContext()) {
         if (!this.allowDemoFallback) {
           throw new Error('Abra o jogo no Pi Browser para entrar com sua conta Pi.');
         }

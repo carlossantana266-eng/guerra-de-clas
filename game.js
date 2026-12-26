@@ -1108,7 +1108,9 @@
         }
         const live = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
         modePill.classList.toggle('is-live', Boolean(live));
-        modePill.textContent = live ? (this.pi.sandbox ? 'Testnet' : 'Mainnet') : 'Demo';
+        modePill.textContent = live
+          ? (this.pi.sandbox ? 'Testnet' : 'Mainnet')
+          : (this.pi && !this.pi.allowDemoFallback ? 'Pi Browser' : 'Demo');
       }
 
       const list = document.getElementById('rival-list');
@@ -1852,11 +1854,12 @@
           this.dlgShop.showModal();
         }
       } catch (err) {
-        if (this.dlgShop && this.dlgShop.open) {
-          this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
-        }
         if (this.dlgAuth && this.dlgAuth.open) {
           this._showAuthFeedback(err.message || this.t('shopPiError'), 'err');
+        } else {
+          this._renderShopDialog();
+          if (this.dlgShop && !this.dlgShop.open) this.dlgShop.showModal();
+          this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
         }
       } finally {
         if (authBtn) authBtn.disabled = false;
@@ -1902,9 +1905,10 @@
         authBtn.textContent = this.t('switchBtn');
       } else {
         statusEl.textContent = modeText;
-        subEl.textContent = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend()
+        const livePiReady = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
+        subEl.textContent = livePiReady
           ? this.t('shopConnectPrompt')
-          : this.t('shopDemoPrompt');
+          : (this.pi && !this.pi.allowDemoFallback ? this.t('shopMainnetRequired') : this.t('shopDemoPrompt'));
         authBtn.textContent = this.t('connectBtn');
       }
 

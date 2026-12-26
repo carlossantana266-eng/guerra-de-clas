@@ -7,7 +7,7 @@ window.PI_CONFIG = {
   // true = Testnet/Sandbox (para testes no Pi Developer Portal)
   // false = Mainnet (produção no Pi Browser)
   // Você também pode forçar pela URL com ?sandbox=true ou ?sandbox=false
-  sandbox: true,
+  sandbox: false,
 
   // URL base do backend que possui a PI_API_KEY em variável de ambiente.
   // Ex.: '' (mesma origem quando hospedado junto com server/server.js)
@@ -17,7 +17,7 @@ window.PI_CONFIG = {
   // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
   // ou sem backend configurado (útil para testes locais e no APK offline).
   // Em produção na Mainnet, mude para false.
-  allowDemoFallback: true,
+  allowDemoFallback: false,
 
   // Opcional: conecte um tenant Auth0 (SPA com Google, Facebook e X/Twitter habilitados)
   // para login OAuth real com PKCE. Sem preencher, usa vinculação rápida local/servidor.
