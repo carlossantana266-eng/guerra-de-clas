@@ -3048,6 +3048,7 @@ kbd {
       shopPiDefault: 'Pi Network',
       shopConnectPrompt: 'Toque em Conectar para entrar com sua conta Pi.',
       shopDemoPrompt: 'Fora do Pi Browser ou sem servidor: teste a loja em modo demo.',
+      shopMainnetRequired: 'Mainnet ativa: abra no Pi Browser para comprar com π (ou use Ouro em Baús).',
       shopDemoSub: 'Compras simuladas para teste fora do Pi Browser.',
       shopLiveSub: 'Carteira Pi conectada com aprovação segura no servidor.',
       shopBonusPrefix: '⭐ Bônus ativos:',
@@ -3070,6 +3071,7 @@ kbd {
       modeLiveTestnet: 'Pi Sandbox (Testnet)',
       modeLiveMainnet: 'Pi Network (Mainnet)',
       modePiNoBackend: 'Pi Browser (sem backend)',
+      modePiBrowserRequired: 'Pi Browser (Mainnet)',
       modeServerDemo: 'Modo Demo (use Pi Browser p/ π)',
       modeStaticDemo: 'Modo Demonstração',
 
@@ -3290,6 +3292,7 @@ kbd {
       shopPiDefault: 'Pi Network',
       shopConnectPrompt: 'Tap Connect to sign in with your Pi account.',
       shopDemoPrompt: 'Outside Pi Browser or static host: test the shop in demo mode.',
+      shopMainnetRequired: 'Mainnet live: open in Pi Browser to buy with π (or use Gold for Chests).',
       shopDemoSub: 'Simulated purchases for testing outside Pi Browser.',
       shopLiveSub: 'Pi Wallet connected with secure server approval.',
       shopBonusPrefix: '⭐ Active bonuses:',
@@ -3312,6 +3315,7 @@ kbd {
       modeLiveTestnet: 'Pi Sandbox (Testnet)',
       modeLiveMainnet: 'Pi Network (Mainnet)',
       modePiNoBackend: 'Pi Browser (no backend)',
+      modePiBrowserRequired: 'Pi Browser (Mainnet)',
       modeServerDemo: 'Demo Mode (open in Pi Browser for π)',
       modeStaticDemo: 'Demo Mode',
 
@@ -3526,6 +3530,7 @@ kbd {
       shopPiDefault: 'Pi Network',
       shopConnectPrompt: 'Toca Conectar para entrar con tu cuenta Pi.',
       shopDemoPrompt: 'Fuera de Pi Browser o sin servidor: prueba la tienda en modo demo.',
+      shopMainnetRequired: 'Mainnet activa: abre en Pi Browser para comprar con π (o usa Oro en Cofres).',
       shopDemoSub: 'Compras simuladas para probar fuera de Pi Browser.',
       shopLiveSub: 'Billetera Pi conectada con aprobación segura en servidor.',
       shopBonusPrefix: '⭐ Bonos activos:',
@@ -3548,6 +3553,7 @@ kbd {
       modeLiveTestnet: 'Pi Sandbox (Testnet)',
       modeLiveMainnet: 'Pi Network (Mainnet)',
       modePiNoBackend: 'Pi Browser (sin servidor)',
+      modePiBrowserRequired: 'Pi Browser (Mainnet)',
       modeServerDemo: 'Modo Demo (usa Pi Browser para π)',
       modeStaticDemo: 'Modo Demostración',
 
@@ -3768,7 +3774,7 @@ window.PI_CONFIG = {
   // true = Testnet/Sandbox (para testes no Pi Developer Portal)
   // false = Mainnet (produção no Pi Browser)
   // Você também pode forçar pela URL com ?sandbox=true ou ?sandbox=false
-  sandbox: true,
+  sandbox: false,
 
   // URL base do backend que possui a PI_API_KEY em variável de ambiente.
   // Ex.: '' (mesma origem quando hospedado junto com server/server.js)
@@ -3778,7 +3784,7 @@ window.PI_CONFIG = {
   // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
   // ou sem backend configurado (útil para testes locais e no APK offline).
   // Em produção na Mainnet, mude para false.
-  allowDemoFallback: true,
+  allowDemoFallback: false,
 
   // Opcional: conecte um tenant Auth0 (SPA com Google, Facebook e X/Twitter habilitados)
   // para login OAuth real com PKCE. Sem preencher, usa vinculação rápida local/servidor.
@@ -4007,6 +4013,9 @@ window.PI_CONFIG = {
       if (this.sdkAvailable && this.isPiContext() && !this.hasBackend()) {
         return tr('modePiNoBackend', 'Pi Browser (sem backend)');
       }
+      if (!this.allowDemoFallback) {
+        return tr('modePiBrowserRequired', 'Use o Pi Browser (Mainnet)');
+      }
       if (this.hasBackend()) {
         return tr('modeServerDemo', 'Modo Demo (use Pi Browser p/ π)');
       }
@@ -4034,7 +4043,7 @@ window.PI_CONFIG = {
       await this.probeBackend();
       this.onIncompleteCallback = onIncompletePayment || null;
 
-      if (!this.sdkAvailable || (!this.isPiContext() && this.allowDemoFallback)) {
+      if (!this.sdkAvailable || !this.isPiContext()) {
         if (!this.allowDemoFallback) {
           throw new Error('Abra o jogo no Pi Browser para entrar com sua conta Pi.');
         }
@@ -6533,7 +6542,9 @@ window.PI_CONFIG = {
         }
         const live = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
         modePill.classList.toggle('is-live', Boolean(live));
-        modePill.textContent = live ? (this.pi.sandbox ? 'Testnet' : 'Mainnet') : 'Demo';
+        modePill.textContent = live
+          ? (this.pi.sandbox ? 'Testnet' : 'Mainnet')
+          : (this.pi && !this.pi.allowDemoFallback ? 'Pi Browser' : 'Demo');
       }
 
       const list = document.getElementById('rival-list');
@@ -7277,11 +7288,12 @@ window.PI_CONFIG = {
           this.dlgShop.showModal();
         }
       } catch (err) {
-        if (this.dlgShop && this.dlgShop.open) {
-          this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
-        }
         if (this.dlgAuth && this.dlgAuth.open) {
           this._showAuthFeedback(err.message || this.t('shopPiError'), 'err');
+        } else {
+          this._renderShopDialog();
+          if (this.dlgShop && !this.dlgShop.open) this.dlgShop.showModal();
+          this._showShopFeedback(err.message || this.t('shopPiError'), 'err');
         }
       } finally {
         if (authBtn) authBtn.disabled = false;
@@ -7327,9 +7339,10 @@ window.PI_CONFIG = {
         authBtn.textContent = this.t('switchBtn');
       } else {
         statusEl.textContent = modeText;
-        subEl.textContent = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend()
+        const livePiReady = this.pi && this.pi.sdkAvailable && this.pi.isPiContext() && this.pi.hasBackend();
+        subEl.textContent = livePiReady
           ? this.t('shopConnectPrompt')
-          : this.t('shopDemoPrompt');
+          : (this.pi && !this.pi.allowDemoFallback ? this.t('shopMainnetRequired') : this.t('shopDemoPrompt'));
         authBtn.textContent = this.t('connectBtn');
       }
 

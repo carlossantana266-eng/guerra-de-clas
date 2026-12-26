@@ -106,6 +106,7 @@
       shopPiDefault: 'Pi Network',
       shopConnectPrompt: 'Toque em Conectar para entrar com sua conta Pi.',
       shopDemoPrompt: 'Fora do Pi Browser ou sem servidor: teste a loja em modo demo.',
+      shopMainnetRequired: 'Mainnet ativa: abra no Pi Browser para comprar com π (ou use Ouro em Baús).',
       shopDemoSub: 'Compras simuladas para teste fora do Pi Browser.',
       shopLiveSub: 'Carteira Pi conectada com aprovação segura no servidor.',
       shopBonusPrefix: '⭐ Bônus ativos:',
@@ -128,6 +129,7 @@
       modeLiveTestnet: 'Pi Sandbox (Testnet)',
       modeLiveMainnet: 'Pi Network (Mainnet)',
       modePiNoBackend: 'Pi Browser (sem backend)',
+      modePiBrowserRequired: 'Pi Browser (Mainnet)',
       modeServerDemo: 'Modo Demo (use Pi Browser p/ π)',
       modeStaticDemo: 'Modo Demonstração',
 
@@ -348,6 +350,7 @@
       shopPiDefault: 'Pi Network',
       shopConnectPrompt: 'Tap Connect to sign in with your Pi account.',
       shopDemoPrompt: 'Outside Pi Browser or static host: test the shop in demo mode.',
+      shopMainnetRequired: 'Mainnet live: open in Pi Browser to buy with π (or use Gold for Chests).',
       shopDemoSub: 'Simulated purchases for testing outside Pi Browser.',
       shopLiveSub: 'Pi Wallet connected with secure server approval.',
       shopBonusPrefix: '⭐ Active bonuses:',
@@ -370,6 +373,7 @@
       modeLiveTestnet: 'Pi Sandbox (Testnet)',
       modeLiveMainnet: 'Pi Network (Mainnet)',
       modePiNoBackend: 'Pi Browser (no backend)',
+      modePiBrowserRequired: 'Pi Browser (Mainnet)',
       modeServerDemo: 'Demo Mode (open in Pi Browser for π)',
       modeStaticDemo: 'Demo Mode',
 
@@ -584,6 +588,7 @@
       shopPiDefault: 'Pi Network',
       shopConnectPrompt: 'Toca Conectar para entrar con tu cuenta Pi.',
       shopDemoPrompt: 'Fuera de Pi Browser o sin servidor: prueba la tienda en modo demo.',
+      shopMainnetRequired: 'Mainnet activa: abre en Pi Browser para comprar con π (o usa Oro en Cofres).',
       shopDemoSub: 'Compras simuladas para probar fuera de Pi Browser.',
       shopLiveSub: 'Billetera Pi conectada con aprobación segura en servidor.',
       shopBonusPrefix: '⭐ Bonos activos:',
@@ -606,6 +611,7 @@
       modeLiveTestnet: 'Pi Sandbox (Testnet)',
       modeLiveMainnet: 'Pi Network (Mainnet)',
       modePiNoBackend: 'Pi Browser (sin servidor)',
+      modePiBrowserRequired: 'Pi Browser (Mainnet)',
       modeServerDemo: 'Modo Demo (usa Pi Browser para π)',
       modeStaticDemo: 'Modo Demostración',
 
