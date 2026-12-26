@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=15" />
+  <link rel="stylesheet" href="./styles.css?v=16" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -106,6 +106,16 @@
             <button id="btn-open-help" class="btn-secondary" type="button">
               <span aria-hidden="true">📜</span>
               <span id="lbl-help-btn">Ajuda</span>
+            </button>
+          </div>
+
+          <div id="home-admin-row" class="home-admin-row hidden">
+            <button id="btn-admin-grant" class="btn-admin-grant" type="button">
+              <span aria-hidden="true">👑</span>
+              <span id="lbl-admin-grant-btn">Admin · Moedas &amp; VIP</span>
+            </button>
+            <button id="btn-home-open-mod" class="btn-secondary btn-mod-admin" type="button">
+              <span id="lbl-home-mod-btn">🛡️ Moderação</span>
             </button>
           </div>
         </div>
@@ -272,7 +282,9 @@
           <strong id="auth-friend-code" class="tabular">#GDC-0000</strong>
           <button id="btn-copy-auth-code" class="btn-pi-sm" type="button">Copiar</button>
         </div>
+        <button id="btn-auth-admin-grant" class="btn-admin-grant hidden" type="button">👑 Conceder Ouro &amp; VIP (Admin)</button>
         <button id="btn-auth-open-mod" class="btn-secondary btn-mod-admin hidden" type="button">🛡️ Moderação</button>
+        <button id="btn-auth-link-code" class="btn-secondary hidden" type="button">🔗 Código de Sessão</button>
         <button id="btn-auth-logout" class="btn-secondary btn-danger-soft" type="button">Sair da Conta</button>
       </div>
 
@@ -351,6 +363,14 @@
               <span id="lbl-social-x">Continuar com X (Twitter)</span>
             </button>
           </div>
+
+          <form id="form-code-login" class="code-link-box">
+            <label id="lbl-code-login" class="field-label" for="code-login-input">Ou entre com código de sessão:</label>
+            <div class="code-link-row">
+              <input id="code-login-input" class="text-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Ex: GDC-XXXXXX" />
+              <button id="btn-code-login-submit" class="btn-secondary" type="submit">Conectar</button>
+            </div>
+          </form>
         </div>
       </div>
 
@@ -672,12 +692,12 @@
   </dialog>
 
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script src="./i18n.js?v=15"></script>
-  <script src="./pi-config.js?v=15"></script>
-  <script src="./pi-bridge.js?v=15"></script>
-  <script src="./social.js?v=15"></script>
-  <script src="./audio.js?v=15"></script>
-  <script src="./game.js?v=15"></script>
+  <script src="./i18n.js?v=16"></script>
+  <script src="./pi-config.js?v=16"></script>
+  <script src="./pi-bridge.js?v=16"></script>
+  <script src="./social.js?v=16"></script>
+  <script src="./audio.js?v=16"></script>
+  <script src="./game.js?v=16"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })

@@ -512,33 +512,42 @@
 
       if (this.pi) await this.pi.probeBackend();
       if (this.hasServer()) {
-        try {
-          const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              accessToken: tokenData.access_token,
-              provider: pending.provider,
-              clanName,
-              clanEmblem,
-              crowns
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data.user) {
-            this._rememberSocialAccount(pending.provider, data.user.username, data.user);
-            this._saveSession(data.token, data.user, pending.provider);
-            return { ok: true, user: data.user };
+        let lastErr = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const res = await fetch(this._apiUrl('/api/auth/oauth/auth0'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                accessToken: tokenData.access_token,
+                idToken: tokenData.id_token || '',
+                provider: pending.provider,
+                clanName,
+                clanEmblem,
+                crowns
+              })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.user) {
+              this._rememberSocialAccount(pending.provider, data.user.email || data.user.username, data.user);
+              this._saveSession(data.token, data.user, pending.provider);
+              return { ok: true, user: data.user };
+            }
+            if (res.status === 401 || res.status === 400) {
+              const authErr = new Error(data.error || this.i18n.t('authErrServer'));
+              authErr.fatal = true;
+              throw authErr;
+            }
+            lastErr = new Error(data.error || `HTTP ${res.status}`);
+          } catch (err) {
+            if (err && err.fatal) throw err;
+            lastErr = err;
           }
-          if (res.status === 401) {
-            const authErr = new Error(data.error || this.i18n.t('authErrServer'));
-            authErr.fatal = true;
-            throw authErr;
+          if (attempt < 2) {
+            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
           }
-        } catch (err) {
-          if (err && err.fatal) throw err;
-          // Remote backend cold-starting or lacking AUTH0_DOMAIN: fall through to Auth0 /userinfo
         }
+        void lastErr;
       }
 
       const userInfoRes = await fetch(`${scheme}://${pending.domain}/userinfo`, {
@@ -686,15 +695,60 @@
           this._emit('moderation', this.moderation);
         }
         if (data && data.user && this.session) {
+          if (typeof data.isAdmin === 'boolean' && data.user.isAdmin !== data.isAdmin) {
+            data.user.isAdmin = data.isAdmin;
+          }
           const prev = JSON.stringify(this.session.user || null);
           const next = JSON.stringify(data.user);
           if (prev !== next) {
             this._saveSession(this.session.token, data.user, this.session.mode);
+          } else {
+            this._emit('social_sync', this.session);
           }
           return data.user;
         }
       } catch (_) {}
       return this.getUser();
+    }
+
+    async createLinkCode() {
+      if (!this._hasServerSession()) {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+      const res = await fetch(this._apiUrl('/api/auth/link-code'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.session.token}`
+        },
+        body: '{}'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.code) {
+        throw new Error(data.error || this.i18n.t('authErrServer'));
+      }
+      return data;
+    }
+
+    async exchangeLinkCode(code) {
+      if (this.pi) await this.pi.probeBackend();
+      if (!this.hasServer()) {
+        throw new Error(this.i18n.t('authErrServer'));
+      }
+      const res = await fetch(this._apiUrl('/api/auth/link-code/exchange'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: String(code || '').trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.user || !data.token) {
+        throw new Error(data.error || this.i18n.t('authErrBadCreds'));
+      }
+      const mode = data.provider || data.user.provider || 'server';
+      this._saveSession(data.token, data.user, mode);
+      this.connectStream(data.user.clanName);
+      await this.refreshFriends();
+      return data.user;
     }
 
     async requestAdminGrant() {

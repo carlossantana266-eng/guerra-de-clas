@@ -2586,6 +2586,65 @@ kbd {
   color: #3a2304;
 }
 
+.home-admin-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.home-admin-row.hidden {
+  display: none;
+}
+
+.btn-admin-grant {
+  appearance: none;
+  min-block-size: 40px;
+  padding: 0.4rem 0.65rem;
+  border-radius: 11px;
+  border: 2px solid #fff2b2;
+  background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+  color: #2f1b02;
+  font-weight: 900;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  box-shadow: 0 3px 0 #713f12;
+  cursor: pointer;
+}
+
+.btn-admin-grant:active {
+  transform: translateY(1px);
+}
+
+.btn-admin-grant:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.code-link-box {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed rgba(92, 70, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.code-link-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.code-link-row .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-transform: uppercase;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
 .mod-action-box {
   display: flex;
   flex-direction: column;
