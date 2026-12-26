@@ -106,7 +106,18 @@
         : null;
       this.liveConnected = false;
       this.onlineCount = 1;
-      this.messages = { global: [], clan: [], dm: {} };
+      this.activeMatchRoom = 'arena_geral';
+      this.mySubjectKey = null;
+      this.moderation = {
+        strikes: 0,
+        canChat: true,
+        canVoice: true,
+        permanentBan: false,
+        autoSuspended: false,
+        restriction: null,
+        remainingMs: 0
+      };
+      this.messages = { global: [], clan: [], match: [], dm: {} };
       this.friendsState = {
         friends: [],
         incomingRequests: [],
@@ -118,6 +129,7 @@
       this.activeChatChannel = 'global';
       this.activeDmFriendId = null;
       this.listeners = [];
+      this.voice = new VoiceChatManager(this);
 
       if (this.broadcastChannel) {
         this.broadcastChannel.onmessage = (ev) => {
@@ -135,6 +147,7 @@
       if (savedMsgs && Array.isArray(savedMsgs.global)) {
         this.messages.global = savedMsgs.global;
         this.messages.clan = Array.isArray(savedMsgs.clan) ? savedMsgs.clan : [];
+        this.messages.match = Array.isArray(savedMsgs.match) ? savedMsgs.match : [];
         this.messages.dm = savedMsgs.dm && typeof savedMsgs.dm === 'object' ? savedMsgs.dm : {};
       } else {
         this.messages.global = [
@@ -165,6 +178,7 @@
       saveJson(LOCAL_CHAT_KEY, {
         global: this.messages.global.slice(-60),
         clan: this.messages.clan.slice(-60),
+        match: (this.messages.match || []).slice(-60),
         dm: this.messages.dm
       });
     }
@@ -666,6 +680,11 @@
         });
         if (!res.ok) return this.getUser();
         const data = await res.json();
+        if (data && data.moderation) {
+          this.moderation = data.moderation;
+          if (this.voice) this.voice.enforceModeration(this.moderation);
+          this._emit('moderation', this.moderation);
+        }
         if (data && data.user && this.session) {
           const prev = JSON.stringify(this.session.user || null);
           const next = JSON.stringify(data.user);
@@ -888,9 +907,22 @@
       return (this.friendsState.incomingRequests || []).length;
     }
 
-    // ========== LIVE CHAT ==========
-    connectStream(clanName) {
+    // ========== LIVE CHAT + WEBRTC SIGNALING ==========
+    setMatchRoom(room, clanName) {
+      const clean = String(room || 'arena_geral').trim().toLowerCase().replace(/^match:/, '').replace(/[^a-z0-9_:-]/g, '').slice(0, 48) || 'arena_geral';
+      const changed = this.activeMatchRoom !== clean;
+      this.activeMatchRoom = clean;
+      if (changed && this.hasServer()) {
+        this.connectStream(clanName || (this.getUser() && this.getUser().clanName) || 'geral', clean);
+      }
+      return clean;
+    }
+
+    connectStream(clanName, matchRoom) {
       this.disconnectStream();
+      if (matchRoom) {
+        this.activeMatchRoom = String(matchRoom).trim().toLowerCase().replace(/[^a-z0-9_:-]/g, '').slice(0, 48) || 'arena_geral';
+      }
       if (!this.hasServer() || typeof global.EventSource !== 'function') {
         this.liveConnected = false;
         this._emit('chat_status', { live: false, online: 1 });
@@ -898,9 +930,12 @@
       }
 
       const token = this._hasServerSession() ? this.session.token : '';
+      const me = this.getUser();
       const params = new URLSearchParams();
       if (token) params.set('token', token);
       if (clanName) params.set('clan', clanName);
+      if (this.activeMatchRoom) params.set('match', this.activeMatchRoom);
+      if (me && me.username) params.set('name', me.username);
 
       try {
         const es = new global.EventSource(this._apiUrl(`/api/chat/stream?${params.toString()}`));
@@ -911,6 +946,12 @@
           try {
             const d = JSON.parse(ev.data);
             this.onlineCount = Math.max(1, Number(d.online || 1));
+            if (d.subjectKey) this.mySubjectKey = d.subjectKey;
+            if (d.moderation) {
+              this.moderation = d.moderation;
+              if (this.voice) this.voice.enforceModeration(this.moderation);
+              this._emit('moderation', this.moderation);
+            }
           } catch {
             // Ignore
           }
@@ -931,6 +972,28 @@
           try {
             const msg = JSON.parse(ev.data);
             this._ingestMessage(msg);
+          } catch {
+            // Ignore
+          }
+        });
+
+        es.addEventListener('moderation_update', (ev) => {
+          try {
+            const d = JSON.parse(ev.data);
+            if (d && d.moderation) {
+              this.moderation = d.moderation;
+              if (this.voice) this.voice.enforceModeration(this.moderation);
+              this._emit('moderation', this.moderation);
+            }
+          } catch {
+            // Ignore
+          }
+        });
+
+        es.addEventListener('rtc_signal', (ev) => {
+          try {
+            const pkt = JSON.parse(ev.data);
+            if (this.voice) this.voice.handleSignal(pkt);
           } catch {
             // Ignore
           }
@@ -964,6 +1027,8 @@
         list = this.messages.global;
       } else if (msg.channel.startsWith('clan:')) {
         list = this.messages.clan;
+      } else if (msg.channel.startsWith('match:')) {
+        list = this.messages.match;
       } else if (msg.channel.startsWith('dm:')) {
         const parts = msg.channel.split(':');
         const myId = this.getUser() ? this.getUser().id : 'guest';
@@ -985,7 +1050,8 @@
       this._emit('chat_message', msg);
     }
 
-    async loadHistory(channel, clanName, friendId) {
+    async loadHistory(channel, clanName, friendId, matchRoom) {
+      const room = matchRoom || this.activeMatchRoom || 'arena_geral';
       if (this.hasServer()) {
         try {
           const headers = {};
@@ -994,7 +1060,9 @@
           }
           const q = new URLSearchParams();
           if (channel === 'dm' && friendId) q.set('channel', `dm:${friendId}`);
-          else if (channel === 'clan') {
+          else if (channel === 'match') {
+            q.set('channel', `match:${room}`);
+          } else if (channel === 'clan') {
             q.set('channel', 'clan');
             q.set('clan', clanName || 'geral');
           } else {
@@ -1005,6 +1073,7 @@
             const data = await res.json();
             if (Array.isArray(data.messages)) {
               if (channel === 'dm' && friendId) this.messages.dm[friendId] = data.messages;
+              else if (channel === 'match') this.messages.match = data.messages;
               else if (channel === 'clan') this.messages.clan = data.messages;
               else this.messages.global = data.messages;
               this.onlineCount = Math.max(1, Number(data.online || 1));
@@ -1017,29 +1086,36 @@
         }
       }
       if (channel === 'dm' && friendId) return this.messages.dm[friendId] || [];
+      if (channel === 'match') return this.messages.match || [];
       if (channel === 'clan') return this.messages.clan || [];
       return this.messages.global || [];
     }
 
-    async sendMessage(channel, text, clanName, clanEmblem, friendId) {
+    async sendMessage(channel, text, clanName, clanEmblem, friendId, matchRoom) {
       if (this.isPiExclusiveAuth() && (!this.getUser() || !this.getUser().isPi)) {
         throw new Error(this.i18n.t('chatPiLoginRequired'));
       }
       const clean = String(text || '').trim().slice(0, 240);
       if (!clean) return null;
 
+      const room = matchRoom || this.activeMatchRoom || 'arena_geral';
+
       if (this.hasServer()) {
         const headers = { 'Content-Type': 'application/json' };
         if (this.session && this.session.token) {
           headers.Authorization = `Bearer ${this.session.token}`;
         }
-        const reqChannel = channel === 'dm' && friendId ? `dm:${friendId}` : channel;
+        let reqChannel = channel;
+        if (channel === 'dm' && friendId) reqChannel = `dm:${friendId}`;
+        else if (channel === 'match') reqChannel = `match:${room}`;
+
         const me = this.getUser();
         const res = await fetch(this._apiUrl('/api/chat/send'), {
           method: 'POST',
           headers,
           body: JSON.stringify({
             channel: reqChannel,
+            matchRoom: room,
             text: clean,
             clanName,
             senderName: me ? me.username : this.i18n.t('chatGuestLabel'),
@@ -1047,7 +1123,16 @@
           })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || this.i18n.t('chatErrSend'));
+        if (!res.ok) {
+          if (data.moderation) {
+            this.moderation = data.moderation.status || data.moderation;
+            if (this.voice) this.voice.enforceModeration(this.moderation);
+            this._emit('moderation', this.moderation);
+          }
+          const err = new Error(data.error || this.i18n.t('chatErrSend'));
+          if (data.moderation) err.moderation = data.moderation;
+          throw err;
+        }
         if (data.message) this._ingestMessage(data.message);
         return data.message;
       }
@@ -1055,11 +1140,10 @@
       // Offline / BroadcastChannel local live chat
       const me = this.getUser();
       const myId = me ? me.id : 'guest';
-      const chanStr = channel === 'dm' && friendId
-        ? (myId < friendId ? `dm:${myId}:${friendId}` : `dm:${friendId}:${myId}`)
-        : channel === 'clan'
-          ? `clan:${(clanName || 'geral').toLowerCase()}`
-          : 'global';
+      let chanStr = 'global';
+      if (channel === 'dm' && friendId) chanStr = myId < friendId ? `dm:${myId}:${friendId}` : `dm:${friendId}:${myId}`;
+      else if (channel === 'match') chanStr = `match:${room}`;
+      else if (channel === 'clan') chanStr = `clan:${(clanName || 'geral').toLowerCase()}`;
 
       const msg = {
         id: `lmsg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1106,11 +1190,316 @@
 
     getMessagesFor(channel, friendId) {
       if (channel === 'dm') return friendId ? (this.messages.dm[friendId] || []) : [];
+      if (channel === 'match') return this.messages.match || [];
       if (channel === 'clan') return this.messages.clan || [];
       return this.messages.global || [];
+    }
+
+    async refreshModerationStatus() {
+      if (!this.hasServer()) return this.moderation;
+      try {
+        const headers = {};
+        if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+        const me = this.getUser();
+        const q = me && me.username ? `?name=${encodeURIComponent(me.username)}` : '';
+        const res = await fetch(this._apiUrl(`/api/moderation/status${q}`), { headers });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.moderation) {
+            this.moderation = data.moderation;
+            if (this.voice) this.voice.enforceModeration(this.moderation);
+            this._emit('moderation', this.moderation);
+          }
+        }
+      } catch {
+        // Ignore
+      }
+      return this.moderation;
+    }
+
+    async reportPlayer({ targetUsername, targetId, reason, channel, details }) {
+      if (!this.hasServer()) {
+        throw new Error(this.i18n.t('reportErrServer'));
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+      const me = this.getUser();
+      const res = await fetch(this._apiUrl('/api/moderation/report'), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          targetUsername,
+          targetId,
+          reason,
+          channel,
+          details,
+          reporterName: me ? me.username : this.i18n.t('chatGuestLabel')
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || this.i18n.t('authErrServer'));
+      return data;
+    }
+
+    async fetchAdminModeration() {
+      if (!this._hasServerSession()) throw new Error('Sessão de servidor não autenticada.');
+      const res = await fetch(this._apiUrl('/api/admin/moderation'), {
+        headers: { Authorization: `Bearer ${this.session.token}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async adminModerationAction({ targetUsername, targetId, action, reason }) {
+      if (!this._hasServerSession()) throw new Error('Sessão de servidor não autenticada.');
+      const res = await fetch(this._apiUrl('/api/admin/moderation/action'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.session.token}`
+        },
+        body: JSON.stringify({ targetUsername, targetId, action, reason })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async sendRtcSignal({ room, toUserId, signalType, payload }) {
+      if (!this.hasServer()) {
+        throw new Error(this.i18n.t('reportErrServer'));
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.session && this.session.token) headers.Authorization = `Bearer ${this.session.token}`;
+      const me = this.getUser();
+      const res = await fetch(this._apiUrl('/api/rtc/signal'), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          room: room || this.activeMatchRoom || 'arena_geral',
+          toUserId: toUserId || null,
+          signalType,
+          payload: payload || null,
+          senderName: me ? me.username : this.i18n.t('chatGuestLabel')
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.moderation) {
+          this.moderation = data.moderation.status || data.moderation;
+          this._emit('moderation', this.moderation);
+        }
+        throw new Error(data.error || this.i18n.t('arenaVoiceBlocked'));
+      }
+      return data;
+    }
+  }
+
+  class VoiceChatManager {
+    constructor(social) {
+      this.social = social;
+      this.state = 'off'; // off | connecting | live | blocked
+      this.room = 'arena_geral';
+      this.localStream = null;
+      this.peers = new Map();
+      this.remoteAudioEl = null;
+      this.lastError = '';
+      this.listeners = [];
+    }
+
+    onChange(fn) {
+      this.listeners.push(fn);
+    }
+
+    _emit() {
+      const snap = {
+        state: this.state,
+        room: this.room,
+        peers: this.peers.size,
+        error: this.lastError
+      };
+      this.listeners.forEach((fn) => fn(snap));
+    }
+
+    enforceModeration(mod) {
+      if (mod && mod.canVoice === false) {
+        this.stop();
+        this.state = 'blocked';
+        this._emit();
+      } else if (this.state === 'blocked' && (!mod || mod.canVoice !== false)) {
+        this.state = 'off';
+        this.lastError = '';
+        this._emit();
+      }
+    }
+
+    async toggle(room) {
+      if (this.state === 'live' || this.state === 'connecting') {
+        this.stop();
+        return;
+      }
+      await this.start(room);
+    }
+
+    async start(room) {
+      this.room = room || this.social.activeMatchRoom || 'arena_geral';
+      this.lastError = '';
+      const mod = await this.social.refreshModerationStatus();
+      if (mod && mod.canVoice === false) {
+        this.state = 'blocked';
+        this.lastError = this.social.i18n.t('arenaVoiceBlocked');
+        this._emit();
+        throw new Error(this.lastError);
+      }
+
+      if (!this.social.hasServer()) {
+        this.state = 'off';
+        this.lastError = this.social.i18n.t('reportErrServer');
+        this._emit();
+        throw new Error(this.lastError);
+      }
+
+      if (typeof global.RTCPeerConnection !== 'function') {
+        this.state = 'off';
+        this.lastError = this.social.i18n.t('arenaVoiceUnsupported');
+        this._emit();
+        throw new Error(this.lastError);
+      }
+
+      this.state = 'connecting';
+      this._emit();
+
+      try {
+        await this.social.sendRtcSignal({ room: this.room, signalType: 'join' });
+        if (global.navigator && global.navigator.mediaDevices && global.navigator.mediaDevices.getUserMedia) {
+          try {
+            this.localStream = await global.navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+              video: false
+            });
+          } catch {
+            // Listen-only if mic denied/absent, or report cleanly
+            this.localStream = null;
+          }
+        }
+        this.state = 'live';
+        this._emit();
+      } catch (err) {
+        this.stop();
+        this.lastError = (err && err.message) || this.social.i18n.t('arenaVoiceBlocked');
+        if (this.social.moderation && this.social.moderation.canVoice === false) {
+          this.state = 'blocked';
+        }
+        this._emit();
+        throw err;
+      }
+    }
+
+    _getOrCreatePeer(peerId) {
+      if (this.peers.has(peerId)) return this.peers.get(peerId);
+      const pc = new global.RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      });
+      if (this.localStream) {
+        this.localStream.getTracks().forEach((tr) => pc.addTrack(tr, this.localStream));
+      }
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate && this.state === 'live') {
+          this.social.sendRtcSignal({
+            room: this.room,
+            toUserId: peerId,
+            signalType: 'candidate',
+            payload: { candidate: ev.candidate }
+          }).catch(() => {});
+        }
+      };
+      pc.ontrack = (ev) => {
+        const audio = this.remoteAudioEl || (global.document && global.document.getElementById('rtc-remote-audio'));
+        if (audio && ev.streams && ev.streams[0]) {
+          audio.srcObject = ev.streams[0];
+          audio.play().catch(() => {});
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
+          pc.close();
+          this.peers.delete(peerId);
+          this._emit();
+        }
+      };
+      this.peers.set(peerId, pc);
+      return pc;
+    }
+
+    async handleSignal(pkt) {
+      if (!pkt || this.state !== 'live' || pkt.room !== this.room || !pkt.fromId) return;
+      if (pkt.signalType === 'leave') {
+        const pc = this.peers.get(pkt.fromId);
+        if (pc) {
+          pc.close();
+          this.peers.delete(pkt.fromId);
+          this._emit();
+        }
+        return;
+      }
+      if (pkt.signalType === 'join') {
+        const pc = this._getOrCreatePeer(pkt.fromId);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await this.social.sendRtcSignal({
+          room: this.room,
+          toUserId: pkt.fromId,
+          signalType: 'offer',
+          payload: { sdp: pc.localDescription }
+        }).catch(() => {});
+        this._emit();
+      } else if (pkt.signalType === 'offer' && pkt.payload && pkt.payload.sdp) {
+        const pc = this._getOrCreatePeer(pkt.fromId);
+        await pc.setRemoteDescription(new global.RTCSessionDescription(pkt.payload.sdp));
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await this.social.sendRtcSignal({
+          room: this.room,
+          toUserId: pkt.fromId,
+          signalType: 'answer',
+          payload: { sdp: pc.localDescription }
+        }).catch(() => {});
+        this._emit();
+      } else if (pkt.signalType === 'answer' && pkt.payload && pkt.payload.sdp) {
+        const pc = this.peers.get(pkt.fromId);
+        if (pc) {
+          await pc.setRemoteDescription(new global.RTCSessionDescription(pkt.payload.sdp));
+        }
+      } else if (pkt.signalType === 'candidate' && pkt.payload && pkt.payload.candidate) {
+        const pc = this.peers.get(pkt.fromId);
+        if (pc) {
+          await pc.addIceCandidate(new global.RTCIceCandidate(pkt.payload.candidate)).catch(() => {});
+        }
+      }
+    }
+
+    stop() {
+      const wasLive = this.state === 'live' || this.state === 'connecting';
+      for (const pc of this.peers.values()) {
+        try { pc.close(); } catch {}
+      }
+      this.peers.clear();
+      if (this.localStream) {
+        this.localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+        this.localStream = null;
+      }
+      const audio = this.remoteAudioEl || (global.document && global.document.getElementById('rtc-remote-audio'));
+      if (audio) audio.srcObject = null;
+      if (wasLive && this.social.hasServer()) {
+        this.social.sendRtcSignal({ room: this.room, signalType: 'leave' }).catch(() => {});
+      }
+      if (this.state !== 'blocked') this.state = 'off';
+      this._emit();
     }
   }
 
   global.DEFAULT_COMMANDERS = DEFAULT_COMMANDERS;
+  global.VoiceChatManager = VoiceChatManager;
   global.SocialManager = SocialManager;
 })(window);

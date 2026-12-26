@@ -445,6 +445,13 @@
       this.dlgAuth = document.getElementById('dialog-auth');
       this.dlgChat = document.getElementById('dialog-chat');
       this.dlgFriends = document.getElementById('dialog-friends');
+      this.dlgReport = document.getElementById('dialog-report');
+      this.dlgModeration = document.getElementById('dialog-moderation');
+      this.arenaChatDrawer = document.getElementById('arena-chat-drawer');
+      this.btnArenaVoice = document.getElementById('btn-arena-voice');
+      this._reportTargetId = null;
+      this._reportChannel = 'arena';
+      this._voiceToastTimer = null;
 
       this.pi = typeof window.PiNetworkBridge === 'function' ? new window.PiNetworkBridge() : null;
       this.social = typeof window.SocialManager === 'function' ? new window.SocialManager(this.pi, this.i18n) : null;
@@ -528,6 +535,9 @@
         this.i18n.onChange(() => this._onLanguageChanged());
       }
       if (this.social) {
+        if (this.social.voice) {
+          this.social.voice.onChange(() => this._updateArenaVoiceUI());
+        }
         this.social.onChange((evType) => {
           this._updateSocialBadges();
           if (evType === 'auth') {
@@ -540,9 +550,25 @@
             }
             this._renderHome();
             if (this.dlgAuth && this.dlgAuth.open) this._renderAuthDialog();
+            this._updateChatModerationUI();
+            this._updateArenaVoiceUI();
           }
           if ((evType === 'chat_message' || evType === 'chat_status' || evType === 'chat_history') && this.dlgChat && this.dlgChat.open) {
             this._renderChatDialog();
+          }
+          if ((evType === 'chat_message' || evType === 'chat_history') && this.arenaChatDrawer && !this.arenaChatDrawer.classList.contains('hidden')) {
+            this._renderArenaChatFeed();
+          }
+          if (evType === 'moderation') {
+            this._updateChatModerationUI();
+            this._updateArenaVoiceUI();
+            if (this.arenaChatDrawer && !this.arenaChatDrawer.classList.contains('hidden')) {
+              this._renderArenaChatFeed();
+            }
+            if (this.social.moderation && this.social.moderation.canVoice === false && this.mode !== 'home') {
+              const msg = this._formatModerationBanner(this.social.moderation);
+              if (msg) this._showArenaVoiceToast(msg, true);
+            }
           }
           if (evType === 'friends' && this.dlgFriends && this.dlgFriends.open) {
             this._renderFriendsDialog();
@@ -823,15 +849,171 @@
             text,
             this.save.clanName,
             this.save.clanEmblem,
-            this.social.activeDmFriendId
+            this.social.activeDmFriendId,
+            this.social.activeMatchRoom
           );
           this.sound.playSelect();
           this._renderChatDialog();
         } catch (err) {
           inp.value = text;
           this._showChatFeedback((err && err.message) || this.t('chatErrSend'), 'err');
+          this._updateChatModerationUI();
         }
       });
+
+      // Arena Match Chat Drawer, WebRTC Voice & Report Player
+      const btnArenaChat = document.getElementById('btn-arena-chat');
+      const btnArenaChatClose = document.getElementById('btn-arena-chat-close');
+      const arenaChatForm = document.getElementById('arena-chat-form');
+      if (btnArenaChat && this.arenaChatDrawer) {
+        btnArenaChat.addEventListener('click', () => {
+          this.sound.playSelect();
+          const willOpen = this.arenaChatDrawer.classList.contains('hidden');
+          this.arenaChatDrawer.classList.toggle('hidden', !willOpen);
+          if (willOpen && this.social) {
+            this.social.loadHistory('match', this.save.clanName, null, this.social.activeMatchRoom).then(() => {
+              this._renderArenaChatFeed();
+            });
+            this._renderArenaChatFeed();
+          }
+        });
+      }
+      if (btnArenaChatClose && this.arenaChatDrawer) {
+        btnArenaChatClose.addEventListener('click', () => this.arenaChatDrawer.classList.add('hidden'));
+      }
+      document.querySelectorAll('[data-arena-emote]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('arena-chat-input');
+          if (!inp) return;
+          inp.value = `${inp.value}${inp.value && !inp.value.endsWith(' ') ? ' ' : ''}${btn.getAttribute('data-arena-emote')}`;
+          inp.focus();
+        });
+      });
+      if (arenaChatForm) {
+        arenaChatForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!this.social) return;
+          const inp = document.getElementById('arena-chat-input');
+          const text = inp ? inp.value.trim() : '';
+          if (!text) return;
+          this._clearArenaChatFeedback();
+          inp.value = '';
+          try {
+            await this.social.sendMessage(
+              'match',
+              text,
+              this.save.clanName,
+              this.save.clanEmblem,
+              null,
+              this.social.activeMatchRoom
+            );
+            this.sound.playSelect();
+            this._renderArenaChatFeed();
+          } catch (err) {
+            inp.value = text;
+            const msg = (err && err.message) || this.t('chatErrSend');
+            this._showArenaChatFeedback(msg, 'err');
+            this._showArenaVoiceToast(msg, true);
+            this._updateArenaVoiceUI();
+          }
+        });
+      }
+
+      if (this.btnArenaVoice) {
+        this.btnArenaVoice.addEventListener('click', async () => {
+          if (!this.social || !this.social.voice) return;
+          this.sound.playSelect();
+          try {
+            await this.social.voice.toggle(this.social.activeMatchRoom);
+            this._updateArenaVoiceUI();
+            if (this.social.voice.state === 'live') {
+              this._showArenaVoiceToast(`🎙️ ${this.t('arenaVoiceOn')}`, false);
+            }
+          } catch (err) {
+            this._updateArenaVoiceUI();
+            this._showArenaVoiceToast((err && err.message) || this.t('arenaVoiceBlocked'), true);
+          }
+        });
+      }
+
+      const btnArenaReport = document.getElementById('btn-arena-report');
+      if (btnArenaReport) {
+        btnArenaReport.addEventListener('click', () => {
+          this.sound.playSelect();
+          this.openReportDialog('', null, 'arena');
+        });
+      }
+
+      const reportForm = document.getElementById('report-form');
+      if (reportForm) {
+        reportForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!this.social) return;
+          const target = document.getElementById('report-target-input').value.trim();
+          const reason = document.getElementById('report-reason-select').value;
+          const details = document.getElementById('report-details-input').value.trim();
+          const fb = document.getElementById('report-feedback');
+          const subBtn = document.getElementById('btn-report-submit');
+          subBtn.disabled = true;
+          try {
+            const res = await this.social.reportPlayer({
+              targetUsername: target,
+              targetId: this._reportTargetId,
+              reason,
+              channel: this._reportChannel || 'arena',
+              details
+            });
+            this.sound.playUpgrade();
+            const txt = res.autoSuspended
+              ? this.t('reportSentSuspended', { user: res.targetUsername })
+              : this.t('reportSentOk', { user: res.targetUsername });
+            if (fb) {
+              fb.textContent = txt;
+              fb.className = 'shop-feedback ok';
+            }
+            if (this.mode !== 'home') this._showArenaVoiceToast(txt, false);
+          } catch (err) {
+            if (fb) {
+              fb.textContent = (err && err.message) || this.t('authErrServer');
+              fb.className = 'shop-feedback err';
+            }
+          } finally {
+            subBtn.disabled = false;
+          }
+        });
+      }
+
+      // Admin Moderation Console Controls
+      const btnAuthMod = document.getElementById('btn-auth-open-mod');
+      const btnChatMod = document.getElementById('btn-chat-open-mod');
+      if (btnAuthMod) {
+        btnAuthMod.addEventListener('click', () => {
+          if (this.dlgAuth && this.dlgAuth.open) this.dlgAuth.close();
+          this._openModerationConsole();
+        });
+      }
+      if (btnChatMod) {
+        btnChatMod.addEventListener('click', () => {
+          if (this.dlgChat && this.dlgChat.open) this.dlgChat.close();
+          this._openModerationConsole();
+        });
+      }
+      const btnModRefresh = document.getElementById('btn-mod-refresh');
+      const btnModBan = document.getElementById('btn-mod-ban');
+      const btnModUnblock = document.getElementById('btn-mod-unblock');
+      if (btnModRefresh) btnModRefresh.addEventListener('click', () => this._refreshModerationConsole());
+      if (btnModBan) {
+        btnModBan.addEventListener('click', () => {
+          const val = document.getElementById('mod-admin-target').value.trim().replace(/^@+/, '');
+          if (val) this._runAdminModAction(val, null, 'ban');
+        });
+      }
+      if (btnModUnblock) {
+        btnModUnblock.addEventListener('click', () => {
+          const val = document.getElementById('mod-admin-target').value.trim().replace(/^@+/, '');
+          if (val) this._runAdminModAction(val, null, 'unblock');
+        });
+      }
 
       // Friends search form
       document.getElementById('friends-search-form').addEventListener('submit', async (e) => {
@@ -1089,11 +1271,39 @@
       setText('dialog-chat-title', 'chatTitle');
       setText('chat-tab-global', 'chatTabGlobal');
       setText('chat-tab-clan', 'chatTabClan');
+      setText('chat-tab-match', 'chatTabMatch');
       setText('chat-tab-dm', 'chatTabDm');
       setText('btn-chat-send', 'chatSendBtn');
       setText('lbl-chat-select-friend', 'chatSelectFriend');
       setText('lbl-chat-pi-gate', 'chatPiLoginRequired');
       setText('lbl-chat-pi-btn', 'authPiBtn');
+      setText('lbl-arena-chat-btn', 'chatTabMatch');
+      setText('lbl-arena-voice-btn', 'arenaVoiceBtn');
+      setText('lbl-arena-report-btn', 'arenaReportBtn');
+      setText('lbl-arena-chat-title', 'arenaChatTitle');
+      setText('btn-arena-chat-send', 'chatSendBtn');
+
+      setText('btn-auth-open-mod', 'modAdminBtn');
+      setText('dialog-report-title', 'reportTitle');
+      setText('report-intro', 'reportIntro');
+      setText('lbl-report-target', 'reportTargetLabel');
+      setText('lbl-report-reason', 'reportReasonLabel');
+      setText('opt-rep-hate', 'reportReasonHate');
+      setText('opt-rep-homo', 'reportReasonHomophobia');
+      setText('opt-rep-voice', 'reportReasonVoice');
+      setText('opt-rep-harass', 'reportReasonHarassment');
+      setText('opt-rep-prof', 'reportReasonProfanity');
+      setText('lbl-report-details', 'reportDetailsLabel');
+      setText('btn-report-cancel', 'cancelBtn');
+      setText('btn-report-submit', 'reportSubmitBtn');
+
+      setText('dialog-moderation-title', 'modTitle');
+      setText('mod-intro', 'modIntro');
+      setText('lbl-mod-target', 'modTargetLabel');
+      setText('btn-mod-ban', 'modBanBtn');
+      setText('btn-mod-unblock', 'modUnblockBtn');
+      setText('btn-mod-refresh', 'modRefreshBtn');
+      setText('btn-mod-close', 'closeBtn');
 
       setText('dialog-friends-title', 'friendsTitle');
       setText('lbl-friends-code', 'friendsMyCode');
@@ -1110,14 +1320,22 @@
       const signPass = document.getElementById('signup-password');
       const socialNick = document.getElementById('social-nick-input');
       const chatInp = document.getElementById('chat-input');
+      const arenaChatInp = document.getElementById('arena-chat-input');
       const friendSearch = document.getElementById('friends-search-input');
+      const repTarget = document.getElementById('report-target-input');
+      const repDetails = document.getElementById('report-details-input');
+      const modTarget = document.getElementById('mod-admin-target');
       if (loginUser) loginUser.placeholder = this.t('authUsernamePlaceholder');
       if (signUser) signUser.placeholder = this.t('authUsernamePlaceholder');
       if (loginPass) loginPass.placeholder = this.t('authPasswordPlaceholder');
       if (signPass) signPass.placeholder = this.t('authPasswordPlaceholder');
       if (socialNick) socialNick.placeholder = this.t('authSocialNickPlaceholder');
       if (chatInp) chatInp.placeholder = this.t('chatPlaceholder');
+      if (arenaChatInp) arenaChatInp.placeholder = this.t('chatPlaceholderMatch');
       if (friendSearch) friendSearch.placeholder = this.t('friendsSearchPlaceholder');
+      if (repTarget) repTarget.placeholder = this.t('reportTargetPlaceholder');
+      if (repDetails) repDetails.placeholder = this.t('reportDetailsPlaceholder');
+      if (modTarget) modTarget.placeholder = this.t('modTargetPlaceholder');
 
       document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
         const inp = document.getElementById(btn.getAttribute('data-toggle-pass'));
@@ -1599,6 +1817,8 @@
         const modeText = this.t(modeKey);
         modeEl.textContent = user.isAdmin ? `${modeText} · 👑 Admin VIP` : modeText;
         modeEl.classList.toggle('is-admin-vip', Boolean(user.isAdmin));
+        const modBtn = document.getElementById('btn-auth-open-mod');
+        if (modBtn) modBtn.classList.toggle('hidden', !user.isAdmin);
         document.getElementById('auth-friend-code').textContent = this.social.getFriendCode();
       } else if (!exclusive && this._socialProvider && socialView) {
         profView.classList.add('hidden');
@@ -1691,6 +1911,9 @@
       if (chatReactsEl) chatReactsEl.classList.toggle('hidden', chatGated);
       if (chatFormEl) chatFormEl.classList.toggle('hidden', chatGated);
 
+      const chatModBtn = document.getElementById('btn-chat-open-mod');
+      if (chatModBtn) chatModBtn.classList.toggle('hidden', !(chatMe && chatMe.isAdmin));
+
       const statusPill = document.getElementById('chat-status-pill');
       if (statusPill) {
         const isLive = this.social.liveConnected;
@@ -1705,14 +1928,18 @@
       if (chatInp) {
         chatInp.placeholder = chan === 'dm'
           ? this.t('chatPlaceholderDm')
-          : chan === 'clan'
-            ? this.t('chatPlaceholderClan')
-            : this.t('chatPlaceholderGlobal');
+          : chan === 'match'
+            ? this.t('chatPlaceholderMatch')
+            : chan === 'clan'
+              ? this.t('chatPlaceholderClan')
+              : this.t('chatPlaceholderGlobal');
       }
 
       document.querySelectorAll('[data-chat-tab]').forEach((t) => {
         t.setAttribute('aria-selected', String(t.getAttribute('data-chat-tab') === chan));
       });
+
+      this._updateChatModerationUI();
 
       const dmBar = document.getElementById('chat-dm-bar');
       const dmFriends = document.getElementById('chat-dm-friends');
@@ -1776,21 +2003,33 @@
 
           author.append(emb, uname, clan);
 
-          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel') && !friends.some((f) => f.username === m.fromName)) {
-            const addBtn = document.createElement('button');
-            addBtn.type = 'button';
-            addBtn.className = 'chat-add-btn';
-            addBtn.textContent = this.t('chatAddFriendTip');
-            addBtn.addEventListener('click', async () => {
-              try {
-                await this.social.addFriend(m.fromName);
-                this.sound.playUpgrade();
-                this._renderChatDialog();
-              } catch {
-                // Ignore if guest or not found
-              }
+          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel')) {
+            if (!friends.some((f) => f.username === m.fromName)) {
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.className = 'chat-add-btn';
+              addBtn.textContent = this.t('chatAddFriendTip');
+              addBtn.addEventListener('click', async () => {
+                try {
+                  await this.social.addFriend(m.fromName);
+                  this.sound.playUpgrade();
+                  this._renderChatDialog();
+                } catch {
+                  // Ignore if guest or not found
+                }
+              });
+              author.appendChild(addBtn);
+            }
+
+            const repBtn = document.createElement('button');
+            repBtn.type = 'button';
+            repBtn.className = 'chat-add-btn';
+            repBtn.title = this.t('arenaReportBtn');
+            repBtn.textContent = '🚨';
+            repBtn.addEventListener('click', () => {
+              this.openReportDialog(m.fromName, m.fromId || null, chan);
             });
-            author.appendChild(addBtn);
+            author.appendChild(repBtn);
           }
 
           const time = document.createElement('span');
@@ -1808,6 +2047,288 @@
           feed.appendChild(card);
         });
         feed.scrollTop = feed.scrollHeight;
+      }
+    }
+
+    _formatModerationBanner(mod) {
+      if (!mod || mod.canChat !== false) return '';
+      if (mod.permanentBan) return `⛔ ${this.t('modStatusBanned')}`;
+      if (mod.autoSuspended) return `🚨 ${this.t('modStatusSuspended')}`;
+      const min = Math.max(1, Math.ceil(Number(mod.remainingMs || 0) / 60000));
+      if (mod.restriction === 'block_24h') {
+        const hrs = Math.max(1, Math.ceil(min / 60));
+        return `🚫 ${this.t('modStatusBlocked24')} (${hrs}h)`;
+      }
+      if (mod.restriction === 'mute_15m') {
+        return `🔇 ${this.t('modStatusMuted')} (${min} min)`;
+      }
+      return '';
+    }
+
+    _updateChatModerationUI() {
+      if (!this.social) return;
+      const mod = this.social.moderation;
+      const msg = this._formatModerationBanner(mod);
+      const banner = document.getElementById('chat-mod-banner');
+      if (banner) {
+        banner.textContent = msg;
+        banner.classList.toggle('hidden', !msg);
+      }
+      const locked = Boolean(mod && mod.canChat === false);
+      const chatInp = document.getElementById('chat-input');
+      const chatBtn = document.getElementById('btn-chat-send');
+      const arenaInp = document.getElementById('arena-chat-input');
+      const arenaBtn = document.getElementById('btn-arena-chat-send');
+      if (chatInp) chatInp.disabled = locked;
+      if (chatBtn) chatBtn.disabled = locked;
+      if (arenaInp) arenaInp.disabled = locked;
+      if (arenaBtn) arenaBtn.disabled = locked;
+      if (!locked) {
+        this._clearArenaChatFeedback();
+      }
+    }
+
+    _showArenaChatFeedback(msg, kind = 'err') {
+      const el = document.getElementById('arena-chat-feedback');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `shop-feedback ${kind}`;
+    }
+
+    _clearArenaChatFeedback() {
+      const el = document.getElementById('arena-chat-feedback');
+      if (!el) return;
+      el.textContent = '';
+      el.className = 'shop-feedback hidden';
+    }
+
+    _showArenaVoiceToast(msg, isErr = false) {
+      const el = document.getElementById('arena-voice-toast');
+      if (!el) return;
+      if (this._voiceToastTimer) clearTimeout(this._voiceToastTimer);
+      el.textContent = msg;
+      el.className = `arena-voice-toast ${isErr ? 'is-err' : ''}`;
+      this._voiceToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 4200);
+    }
+
+    _updateArenaVoiceUI() {
+      if (!this.social || !this.social.voice) return;
+      const voice = this.social.voice;
+      const mod = this.social.moderation;
+      const blocked = Boolean(mod && mod.canVoice === false) || voice.state === 'blocked';
+      const active = voice.state === 'live' || voice.state === 'connecting';
+
+      if (this.btnArenaVoice) {
+        this.btnArenaVoice.classList.toggle('is-active', active && !blocked);
+        this.btnArenaVoice.classList.toggle('is-blocked', blocked);
+      }
+      const pill = document.getElementById('arena-voice-pill');
+      if (pill) {
+        pill.classList.toggle('live', active && !blocked);
+        pill.textContent = blocked
+          ? `🚫 ${this.t('arenaVoiceMuted')}`
+          : active
+            ? `🎙️ ${this.t('arenaVoiceOn')}`
+            : `🎙️ ${this.t('arenaVoiceBtn')}`;
+      }
+    }
+
+    _renderArenaChatFeed() {
+      const feed = document.getElementById('arena-chat-feed');
+      if (!feed || !this.social) return;
+      const msgs = this.social.getMessagesFor('match');
+      const me = this.social.getUser();
+      const myId = me ? me.id : 'guest';
+      feed.innerHTML = '';
+      if (msgs.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'chat-empty';
+        empty.textContent = this.t('chatEmpty');
+        feed.appendChild(empty);
+      } else {
+        msgs.forEach((m) => {
+          const card = document.createElement('div');
+          const isMine = m.fromId && m.fromId === myId;
+          card.className = `chat-msg ${isMine ? 'mine' : ''}`;
+          const head = document.createElement('div');
+          head.className = 'chat-msg-head';
+          const who = document.createElement('strong');
+          who.textContent = `${m.fromEmblem || '🛡️'} @${m.fromName || this.t('chatGuestLabel')}`;
+          head.appendChild(who);
+          if (!isMine && m.fromName && m.fromName !== this.t('chatGuestLabel')) {
+            const rep = document.createElement('button');
+            rep.type = 'button';
+            rep.className = 'chat-add-btn';
+            rep.textContent = '🚨';
+            rep.title = this.t('arenaReportBtn');
+            rep.addEventListener('click', () => this.openReportDialog(m.fromName, m.fromId || null, 'match'));
+            head.appendChild(rep);
+          }
+          const body = document.createElement('p');
+          body.className = 'chat-msg-body';
+          body.textContent = m.text;
+          card.append(head, body);
+          feed.appendChild(card);
+        });
+        feed.scrollTop = feed.scrollHeight;
+      }
+      const modBanner = this._formatModerationBanner(this.social.moderation);
+      if (modBanner) this._showArenaChatFeedback(modBanner, 'err');
+    }
+
+    openReportDialog(targetName = '', targetId = null, channel = 'arena') {
+      if (!this.dlgReport) return;
+      this._reportTargetId = targetId || null;
+      this._reportChannel = channel || 'arena';
+      const fallbackOpp = this._friendlyOpponent
+        ? this._friendlyOpponent.username
+        : (this.mode !== 'home' && this.rival ? this.t(`rivals.${this.rival.id}.name`) : '');
+      const inp = document.getElementById('report-target-input');
+      const det = document.getElementById('report-details-input');
+      const fb = document.getElementById('report-feedback');
+      if (inp) inp.value = (targetName || fallbackOpp || '').replace(/^@+/, '');
+      if (det) det.value = '';
+      if (fb) {
+        fb.textContent = '';
+        fb.className = 'shop-feedback hidden';
+      }
+      if (!this.dlgReport.open) this.dlgReport.showModal();
+    }
+
+    async _openModerationConsole() {
+      const user = this.social ? this.social.getUser() : null;
+      if (!user || !user.isAdmin || !this.dlgModeration) return;
+      const fb = document.getElementById('mod-admin-feedback');
+      if (fb) {
+        fb.textContent = '';
+        fb.className = 'shop-feedback hidden';
+      }
+      if (!this.dlgModeration.open) this.dlgModeration.showModal();
+      await this._refreshModerationConsole();
+    }
+
+    async _refreshModerationConsole() {
+      const fb = document.getElementById('mod-admin-feedback');
+      try {
+        const dash = await this.social.fetchAdminModeration();
+        this._renderModerationConsole(dash);
+      } catch (err) {
+        if (fb) {
+          fb.textContent = (err && err.message) || this.t('authErrServer');
+          fb.className = 'shop-feedback err';
+        }
+      }
+    }
+
+    async _runAdminModAction(targetUsername, targetId, action) {
+      const fb = document.getElementById('mod-admin-feedback');
+      try {
+        await this.social.adminModerationAction({ targetUsername, targetId, action });
+        this.sound.playUpgrade();
+        if (fb) {
+          fb.textContent = action === 'unblock'
+            ? `✅ @${targetUsername} desbloqueado.`
+            : `⛔ @${targetUsername} banido do chat e da voz.`;
+          fb.className = 'shop-feedback ok';
+        }
+        await this._refreshModerationConsole();
+      } catch (err) {
+        if (fb) {
+          fb.textContent = (err && err.message) || this.t('authErrServer');
+          fb.className = 'shop-feedback err';
+        }
+      }
+    }
+
+    _renderModerationConsole(dash) {
+      const records = (dash && dash.records) || [];
+      const logs = (dash && dash.logs) || [];
+      const recHead = document.getElementById('mod-records-heading');
+      const logHead = document.getElementById('mod-logs-heading');
+      const recList = document.getElementById('mod-records-list');
+      const logList = document.getElementById('mod-logs-list');
+
+      if (recHead) recHead.textContent = this.t('modRecordsHeading', { n: records.length });
+      if (logHead) logHead.textContent = this.t('modLogsHeading', { n: logs.length });
+
+      if (recList) {
+        recList.innerHTML = '';
+        if (records.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'dialog-intro';
+          p.textContent = this.t('modNoRecords');
+          recList.appendChild(p);
+        } else {
+          records.forEach((rec) => {
+            const row = document.createElement('div');
+            row.className = 'mod-row';
+            const meta = document.createElement('div');
+            meta.className = 'mod-row-meta';
+
+            const top = document.createElement('strong');
+            top.textContent = `@${rec.username}`;
+            const pill = document.createElement('span');
+            let statusTxt = this.t('modStatusClean');
+            let pillCls = 'is-ok';
+            if (rec.permanentBan) { statusTxt = this.t('modStatusBanned'); pillCls = 'is-ban'; }
+            else if (rec.autoSuspended) { statusTxt = this.t('modStatusSuspended'); pillCls = 'is-ban'; }
+            else if (rec.restriction === 'block_24h') { statusTxt = this.t('modStatusBlocked24'); pillCls = 'is-ban'; }
+            else if (rec.restriction === 'mute_15m') { statusTxt = this.t('modStatusMuted'); pillCls = 'is-mute'; }
+            pill.className = `mod-pill ${pillCls}`;
+            pill.textContent = statusTxt;
+            top.appendChild(pill);
+
+            const sub = document.createElement('span');
+            sub.textContent = `Strikes: ${rec.strikes} · Denúncias: ${rec.reportsCount}`;
+            meta.append(top, sub);
+
+            const btns = document.createElement('div');
+            btns.className = 'friend-btns';
+
+            const unblockBtn = document.createElement('button');
+            unblockBtn.type = 'button';
+            unblockBtn.className = 'btn-mini btn-mini-green';
+            unblockBtn.textContent = this.t('modUnblockBtn');
+            unblockBtn.addEventListener('click', () => this._runAdminModAction(rec.username, rec.userId, 'unblock'));
+
+            const banBtn = document.createElement('button');
+            banBtn.type = 'button';
+            banBtn.className = 'btn-mini btn-mini-danger';
+            banBtn.textContent = this.t('modBanBtn');
+            banBtn.addEventListener('click', () => this._runAdminModAction(rec.username, rec.userId, 'ban'));
+
+            btns.append(unblockBtn, banBtn);
+            row.append(meta, btns);
+            recList.appendChild(row);
+          });
+        }
+      }
+
+      if (logList) {
+        logList.innerHTML = '';
+        if (logs.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'dialog-intro';
+          p.textContent = this.t('modNoLogs');
+          logList.appendChild(p);
+        } else {
+          logs.forEach((entry) => {
+            const row = document.createElement('div');
+            row.className = 'mod-row';
+            const meta = document.createElement('div');
+            meta.className = 'mod-row-meta';
+            const dt = new Date(entry.ts || Date.now()).toLocaleString();
+            const top = document.createElement('strong');
+            top.textContent = `@${entry.username} · ${entry.action} (Strike ${entry.strike || 0})`;
+            const sub = document.createElement('span');
+            sub.textContent = `[${dt}] [${entry.channel}] ${entry.reason || ''} — "${entry.snippet || ''}"`;
+            meta.append(top, sub);
+            row.appendChild(meta);
+            logList.appendChild(row);
+          });
+        }
       }
     }
 
@@ -2404,6 +2925,24 @@
       this._showBanner(`⚔️ ${enemyDisplayName}`, 1.7);
       this.sound.playBattleStart();
 
+      if (this.arenaChatDrawer) this.arenaChatDrawer.classList.add('hidden');
+      this._clearArenaChatFeedback();
+      if (this.social) {
+        let roomKey = 'arena_geral';
+        if (this._friendlyOpponent) {
+          const me = this.social.getUser();
+          const a = (me && me.id) || this.social.guestCode || 'p1';
+          const b = this._friendlyOpponent.id || this._friendlyOpponent.username || 'p2';
+          roomKey = [String(a), String(b)].sort().join('_').replace(/[^a-zA-Z0-9_-]/g, '');
+        }
+        this.social.setMatchRoom(roomKey, this.save.clanName);
+        this.social.loadHistory('match', this.save.clanName, null, roomKey).then(() => {
+          this._renderArenaChatFeed();
+        });
+        this.social.refreshModerationStatus().then(() => this._updateArenaVoiceUI());
+      }
+      this._updateArenaVoiceUI();
+
       this.lastTs = performance.now();
       if (this.rafId) cancelAnimationFrame(this.rafId);
       this.rafId = requestAnimationFrame((ts) => this._loop(ts));
@@ -2426,6 +2965,10 @@
     goHome() {
       this.mode = 'home';
       this._cancelDrag();
+      if (this.arenaChatDrawer) this.arenaChatDrawer.classList.add('hidden');
+      if (this.social && this.social.voice) {
+        this.social.voice.stop();
+      }
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
