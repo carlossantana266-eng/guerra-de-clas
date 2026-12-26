@@ -495,6 +495,7 @@ function renderLegalPage(kind) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1e3a2a" />
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png" />
   <title>${pageTitle}</title>
   <style>
     :root {
