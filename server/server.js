@@ -733,6 +733,12 @@ function renderLegalPage(kind) {
 }
 
 function renderMediaPage() {
+  const logoItem = {
+    url: '/logo-pi-1024.png',
+    file: 'logo-pi-1024.png',
+    title: 'Logo Principal — Pi Developer Portal (1024×1024)',
+    meta: '1024×1024 px · 883 KB (0,90 MB) · PNG RGB'
+  };
   const squares = [
     { file: 'guerra-de-clas-1-icone-400x400.png', title: 'Escudo Oficial (400×400)', meta: '400x400 px · ~311 KB · PNG' },
     { file: 'guerra-de-clas-2-arena-400x400.png', title: 'Arena Medieval (400×400)', meta: '400x400 px · ~316 KB · PNG' },
@@ -743,15 +749,18 @@ function renderMediaPage() {
     { file: 'guerra-de-clas-2-batalha-750x1500.png', title: 'Batalha na Arena (750×1500)', meta: '750x1500 px · ~88 KB · PNG' },
     { file: 'guerra-de-clas-3-loja-750x1500.png', title: 'Loja do Clã Pi (750×1500)', meta: '750x1500 px · ~86 KB · PNG' }
   ];
-  const card = (item, cls) => `
+  const card = (item, cls) => {
+    const src = item.url || `/midia/${item.file}`;
+    return `
     <article class="m-card">
-      <img src="/midia/${item.file}" alt="${item.title}" class="m-thumb ${cls}" />
+      <img src="${src}" alt="${item.title}" class="m-thumb ${cls}" />
       <div class="m-info">
         <h3>${item.title}</h3>
         <p>${item.meta}</p>
-        <a class="m-dl" href="/midia/${item.file}?download=1" download="${item.file}">Baixar PNG original</a>
+        <a class="m-dl" href="${src}?download=1" download="${item.file}">Baixar PNG original</a>
       </div>
     </article>`;
+  };
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -790,6 +799,10 @@ function renderMediaPage() {
       <p>Toque em <strong>Baixar PNG original</strong> para salvar o arquivo exato sem compressão do navegador.</p>
     </header>
     <main>
+      <section>
+        <h2>App Icon / Logo Principal (1024×1024 px · máx. 1 MB)</h2>
+        <div class="grid">${card(logoItem, 'sq')}</div>
+      </section>
       <section>
         <h2>Intro Preview Image (400×400 px · máx. 1 MB)</h2>
         <div class="grid">${squares.map((s) => card(s, 'sq')).join('')}</div>
@@ -898,6 +911,11 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname.startsWith('/midia/')) {
       serveStatic(pathname, res, url.searchParams.get('download') === '1');
+      return;
+    }
+
+    if (req.method === 'GET' && (pathname === '/logo-pi-1024.png' || pathname === '/logo-pi-1024.png/')) {
+      serveStatic('/logo-pi-1024.png', res, url.searchParams.get('download') === '1');
       return;
     }
 
