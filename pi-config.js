@@ -12,7 +12,7 @@ window.PI_CONFIG = {
   // URL base do backend que possui a PI_API_KEY em variável de ambiente.
   // Ex.: '' (mesma origem quando hospedado junto com server/server.js)
   // ou 'https://api-guerra-de-clas.seudominio.com'
-  backendUrl: '',
+  backendUrl: 'https://guerra-de-clas.onrender.com',
 
   // Permite compras simuladas em modo demonstração quando aberto fora do Pi Browser
   // ou sem backend configurado (útil para testes locais e no APK offline).
